@@ -20,7 +20,7 @@ var GROUPS = {
             { label: "V0", name: "first desk", win: "stems-v0-window", src: "stems-versions/v0-first-desk.js?v=3" },
             { label: "V1", name: "short shots", win: "stems-v1-window", src: "stems-versions/v1-short-shots.js?v=2" },
             { label: "V2", name: "lyric pads + REC", win: "stems-window" },
-            { label: "V3", name: "decks", win: "stems-v3-window", src: "stems-versions/v3-decks.js?v=1",
+            { label: "V3", name: "decks", win: "stems-v3-window", src: "stems-versions/v3-decks.js?v=2",
               css: "stems-versions/v3-decks.css?v=1" }
         ]
     }
