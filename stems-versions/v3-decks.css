@@ -1,0 +1,468 @@
+/* V3 - decks (v3-decks.js): DJ software in a Win95 window. Dark panels, the
+   two songs' waveforms scrolling across the top, a deck either side of the
+   mixer. Howl is cyan, Location orange. Loaded with the script, the first
+   time V3 is picked. */
+#stems-v3-window {
+    width: 960px;
+    max-width: calc(100vw - 16px);
+    left: 5vw;
+    top: 2vw;
+    text-align: left;
+}
+.sp3 {
+    padding: 6px;
+    background: #16171b;
+    color: #d8dde6;
+    font-family: Tahoma, Geneva, sans-serif;
+    user-select: none;
+}
+
+/* The waveforms */
+.sp3-wave-wrap {
+    position: relative;
+    background: #050608;
+    border: 2px inset #3a3d45;
+}
+.sp3-wave {
+    display: block;
+    width: 100%;
+    height: 236px;
+}
+.sp3-zoom {
+    position: absolute;
+    right: 6px;
+    top: 6px;
+    display: flex;
+    gap: 2px;
+}
+.sp3-zoom button {
+    width: 20px;
+    height: 18px;
+    padding: 0;
+    font: bold 12px Tahoma, sans-serif;
+    color: #cfd6e2;
+    background: #24262d;
+    border: 1px solid #3c4049;
+    border-radius: 2px;
+    cursor: pointer;
+}
+.sp3-zoom button:hover { background: #30333c; }
+
+/* deck, mixer, deck */
+.sp3-desk {
+    display: grid;
+    grid-template-columns: 1fr 210px 1fr;
+    gap: 6px;
+    margin-top: 6px;
+}
+.sp3-deck {
+    min-width: 0;
+    padding: 6px 8px 8px;
+    background: #1e2025;
+    border: 1px solid #2c2f36;
+    border-top: 2px solid var(--deck);
+}
+.sp3-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.sp3-badge {
+    flex: 0 0 auto;
+    width: 22px;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    color: #111;
+    background: var(--deck);
+    border-radius: 3px;
+}
+.sp3-meta {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+.sp3-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 15px;
+    font-weight: bold;
+    color: #fff;
+}
+.sp3-artist {
+    font-size: 10px;
+    letter-spacing: 1px;
+    color: #8b93a3;
+    text-transform: uppercase;
+}
+.sp3-bpmbox {
+    text-align: right;
+}
+.sp3-bpm {
+    font: bold 18px 'W95FA', monospace;
+    color: #fff;
+}
+.sp3-rate {
+    font: 11px 'W95FA', monospace;
+    color: var(--deck);
+}
+.sp3-times {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 4px;
+    font: 13px 'W95FA', monospace;
+    color: #e9edf3;
+}
+.sp3-state {
+    font-size: 11px;
+    letter-spacing: 1px;
+    color: var(--deck);
+}
+.sp3-overview {
+    display: block;
+    width: 100%;
+    height: 26px;
+    margin-top: 4px;
+    background: #08090c;
+    border: 1px solid #2c2f36;
+    cursor: pointer;
+    touch-action: none;
+}
+
+/* jog wheel and the deck's buttons */
+.sp3-main {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 8px;
+}
+.sp3-jog {
+    position: relative;
+    flex: 0 0 auto;
+    width: 96px;
+    height: 96px;
+}
+.sp3-ring {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: radial-gradient(circle, #23262c 54%, #4a4f59 55%, #2a2d33 62%, #15161a 100%);
+    border: 2px solid #5a5f69;
+    box-shadow: 0 0 0 2px #0c0d10, inset 0 0 10px rgba(0, 0, 0, 0.7);
+}
+.sp3-ring i {
+    position: absolute;
+    left: 50%;
+    top: 3px;
+    width: 4px;
+    height: 12px;
+    margin-left: -2px;
+    background: var(--deck);
+    border-radius: 2px;
+    box-shadow: 0 0 6px var(--deck);
+}
+.sp3-jogc {
+    position: absolute;
+    inset: 22px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #0b0c0f;
+    border: 1px solid #343842;
+}
+.sp3-jogc b {
+    font: bold 15px 'W95FA', monospace;
+    color: #fff;
+}
+.sp3-jogc span {
+    font-size: 8px;
+    letter-spacing: 1px;
+    color: #8b93a3;
+}
+.sp3-ctrls {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+}
+.sp3-btn {
+    position: relative;
+    height: 30px;
+    padding: 0 14px 0 6px;
+    font: bold 11px Tahoma, sans-serif;
+    letter-spacing: 1px;
+    color: #cfd6e2;
+    background: linear-gradient(#2c2f36, #22242a);
+    border: 1px solid #3c4049;
+    border-radius: 3px;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+.sp3-btn:hover { border-color: #565b66; }
+.sp3-btn.on {
+    color: #111;
+    background: var(--deck);
+    border-color: var(--deck);
+    box-shadow: 0 0 8px var(--deck);
+}
+.sp3-play.on {
+    background: #4cd964;
+    border-color: #4cd964;
+    box-shadow: 0 0 8px #4cd964;
+}
+.sp3-btn.pressed,
+.sp3-pad.pressed,
+.sp3-pagebtn.pressed {
+    transform: translateY(1px);
+    filter: brightness(1.3);
+}
+
+/* the pads */
+.sp3-padhead {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 8px 0 4px;
+    font-size: 9px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    color: #8b93a3;
+}
+.sp3-padhead > span:first-child {
+    flex: 1 1 auto;
+}
+.sp3-page {
+    font: 11px 'W95FA', monospace;
+    color: #cfd6e2;
+}
+.sp3-pagebtn {
+    position: relative;
+    width: 34px;
+    height: 18px;
+    padding: 0 10px 0 0;
+    font: bold 12px Tahoma, sans-serif;
+    color: #cfd6e2;
+    background: #24262d;
+    border: 1px solid #3c4049;
+    border-radius: 2px;
+    cursor: pointer;
+}
+.sp3-pads {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+}
+.sp3-pad {
+    position: relative;
+    height: 38px;
+    padding: 2px 12px 2px 5px;
+    text-align: left;
+    color: #e9edf3;
+    background: #2a2016;
+    border: 1px solid #3c4049;
+    border-left: 3px solid var(--deck);
+    border-radius: 3px;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+.sp3-deck-a .sp3-pad { background: #14232a; }
+.sp3-pad:disabled {
+    opacity: 0.25;
+    cursor: default;
+}
+.sp3-pad-label {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    font-size: 10px;
+    line-height: 1.15;
+}
+.sp3-pad.on {
+    color: #111;
+    background: var(--deck);
+    box-shadow: 0 0 10px var(--deck);
+}
+.sp3-key {
+    position: absolute;
+    top: 2px;
+    right: 3px;
+    font: 9px 'W95FA', monospace;
+    color: #6f7786;
+    pointer-events: none;
+}
+.sp3-btn .sp3-key {
+    top: 50%;
+    transform: translateY(-50%);
+}
+.sp3-btn.on .sp3-key,
+.sp3-pad.on .sp3-key {
+    color: #222;
+}
+
+/* the mixer */
+.sp3-mixer {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 6px;
+    background: #1b1c21;
+    border: 1px solid #2c2f36;
+}
+.sp3-strips {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+.sp3-strip {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+}
+.sp3-strip-name {
+    width: 100%;
+    padding: 1px 0;
+    text-align: center;
+    font-size: 10px;
+    font-weight: bold;
+    color: #111;
+    background: var(--deck);
+    border-radius: 2px;
+}
+.sp3-knob-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+.sp3-knob {
+    position: relative;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 40% 35%, #4a4f59, #1c1e23 70%);
+    border: 1px solid #0c0d10;
+    box-shadow: 0 0 0 2px #2a2d34;
+    cursor: ns-resize;
+    touch-action: none;
+}
+.sp3-knob i {
+    position: absolute;
+    left: 50%;
+    top: 3px;
+    width: 2px;
+    height: 10px;
+    margin-left: -1px;
+    background: #fff;
+    border-radius: 1px;
+    transform-origin: 1px 11px;
+    transform: rotate(var(--turn, 0deg));
+}
+.sp3-knob:focus-visible,
+.sp3-fader:focus-visible,
+.sp3-xf:focus-visible {
+    outline: 1px dotted #fff;
+}
+.sp3-knob-label {
+    font-size: 8px;
+    letter-spacing: 1px;
+    color: #8b93a3;
+}
+.sp3-fader-wrap {
+    display: flex;
+    gap: 5px;
+    margin-top: 2px;
+}
+.sp3-meter {
+    position: relative;
+    width: 5px;
+    height: 84px;
+    background: #0b0c0f;
+    border: 1px solid #2c2f36;
+}
+.sp3-meter i {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 0;
+    background: linear-gradient(to top, #4cd964 0%, #4cd964 65%, #ffcc00 80%, #ff3b30 100%);
+    background-size: 100% 84px;
+    background-position: bottom;
+}
+.sp3-fader {
+    position: relative;
+    width: 18px;
+    height: 84px;
+    cursor: ns-resize;
+    touch-action: none;
+    background: linear-gradient(90deg, transparent 7px, #050608 7px, #050608 11px, transparent 11px);
+}
+.sp3-fader-cap {
+    position: absolute;
+    left: 0;
+    width: 18px;
+    height: 14px;
+    background: linear-gradient(#e8eaee, #9da3ad);
+    border: 1px solid #0c0d10;
+    border-radius: 2px;
+    pointer-events: none;
+}
+.sp3-fader-cap::after {
+    content: "";
+    position: absolute;
+    left: 2px;
+    right: 2px;
+    top: 6px;
+    height: 1px;
+    background: #222;
+}
+.sp3-padsvol {
+    display: flex;
+    justify-content: center;
+}
+.sp3-xf-wrap {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10px;
+    font-weight: bold;
+    color: #8b93a3;
+}
+.sp3-xf {
+    position: relative;
+    flex: 1 1 auto;
+    height: 22px;
+    cursor: ew-resize;
+    touch-action: none;
+    background: linear-gradient(180deg, transparent 9px, #050608 9px, #050608 13px, transparent 13px);
+}
+.sp3-xf-cap {
+    position: absolute;
+    top: 2px;
+    width: 12px;
+    height: 18px;
+    background: linear-gradient(90deg, #e8eaee, #9da3ad);
+    border: 1px solid #0c0d10;
+    border-radius: 2px;
+    pointer-events: none;
+}
+.sp3-hint {
+    font: 9px 'W95FA', monospace;
+    text-align: center;
+    color: #6f7786;
+}
+
+/* narrower screens: everything in one column, mixer between the decks */
+@media screen and (max-width: 960px) {
+    .sp3-desk {
+        grid-template-columns: 1fr;
+    }
+    .sp3-wave {
+        height: 200px;
+    }
+}
