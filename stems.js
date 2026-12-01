@@ -1061,17 +1061,12 @@ new MutationObserver(function() {
     }
 }).observe(win, { attributes: true, attributeFilter: ["style"] });
 
-makeElementDraggable("stems-icon-group", function() {
-    var origin = document.getElementById("stems-icon-group");
-    if (!$(win).is(":hidden")) {
-        hidePopup("stems-window", origin);
-        return;
-    }
-    showPopup("stems-window", origin);
-    // The icon click is the gesture that lets audio start; get everything
-    // loading now so the first hits don't wait on the network
+// Opened from the desktop icon and the title-bar version switch (player-versions.js)
+PlayerVersions.register("stems", 2, { win: win, open: function() {
+    // The click that opens it is the gesture that lets audio start; get
+    // everything loading now so the first hits don't wait on the network
     ensureGraph();
     preloadAll();
-});
+} });
 
 })();
