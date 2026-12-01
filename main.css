@@ -3290,3 +3290,535 @@ body.dark-mode .cam-set-inner {
         animation: none;
     }
 }
+
+/* ===== stem player ===========================================================
+   Two songs on one desk (stems.js), on the mocial fm faceplate: deck A, the
+   mixer and deck B side by side under one LCD, laid out wide so the whole
+   desk is in view at once. Howl's deck is blue, Carti's orange. */
+#stems-icon-group {
+    top: 264px;
+    right: 152px;
+}
+#stems-icon {
+    -webkit-user-drag: none;
+    user-drag: none;
+    user-select: none;
+    position: absolute;
+    top: 0;
+    right: 28px;
+    width: 44px;
+    height: auto;
+    image-rendering: pixelated;
+}
+#stems-icon-label {
+    position: absolute;
+    top: 48px;
+    right: 0;
+    width: 100px;
+    text-align: center;
+    font-family: 'W95FA', sans-serif;
+    font-size: 13px;
+    line-height: 1.2;
+}
+#stems-icon-label a {
+    color: #fff;
+    text-decoration: none;
+}
+
+#stems-window {
+    display: none;
+    width: 960px;
+    max-width: calc(100vw - 16px);
+    left: 6vw;
+    top: 2vw;
+    text-align: left;
+}
+.stems-inner {
+    padding: 8px 10px 10px;
+}
+
+/* One LCD across the top: deck A's readout, the spectrum, deck B's */
+.stems-lcd {
+    display: grid;
+    grid-template-columns: 1fr 300px 1fr;
+    gap: 14px;
+    align-items: center;
+    padding: 5px 10px;
+}
+.stems-lcd .radio-spectrum {
+    width: 100%;
+    height: 44px;
+    margin: 0;
+}
+.stems-lcd-deck {
+    min-width: 0;
+}
+.stems-lcd-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: #8fd3ff;
+}
+.stems-lcd-deck[data-deck="b"] .stems-lcd-name {
+    color: #ffc07a;
+}
+.stems-lcd-deck.is-playing .radio-state {
+    color: #ff6f6f;
+}
+.stems-seek-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 4px;
+    font-size: 12px;
+    white-space: nowrap;
+}
+.stems-seek {
+    margin-left: 0;
+    height: 10px;
+    touch-action: none;
+}
+
+/* The desk: deck, mixer, deck */
+.stems-desk {
+    display: grid;
+    grid-template-columns: 1fr 196px 1fr;
+    gap: 8px;
+    margin-top: 8px;
+    align-items: start;
+}
+.stems-deck {
+    min-width: 0;
+    padding: 6px 8px 8px;
+    border: 2px groove #f0f0f0;
+}
+.stems-deck-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    white-space: nowrap;
+}
+.stems-deck-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 12px;
+    font-weight: bold;
+    letter-spacing: 1px;
+}
+.stems-deck-title::before {
+    content: "";
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 5px;
+    background: #3a8dff;
+    border: 1px solid #000;
+}
+.stems-deck-b .stems-deck-title::before {
+    background: #ff8a3d;
+}
+.stems-deck-artist {
+    font-size: 10px;
+    color: #404040;
+}
+.stems-section {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 7px 0 3px;
+    font-size: 9px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    color: #404040;
+}
+.stems-transport {
+    display: flex;
+    gap: 3px;
+}
+.stems-transport .radio-btn {
+    min-width: 30px;
+    height: 20px;
+    padding: 0 4px;
+    font-size: 10px;
+    line-height: 1;
+}
+.stems-stop-icon {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    background: #000;
+    vertical-align: middle;
+}
+.stems-stem-row {
+    grid-template-columns: repeat(3, 1fr);
+    margin-top: 0;
+    row-gap: 4px;
+}
+.stems-stem-row .stems-main .radio-preset-label {
+    font-weight: bold;
+}
+.stems-stem-row .radio-preset-btn.loading .radio-led {
+    animation: stems-led-blink 0.5s steps(2, jump-none) infinite;
+}
+@keyframes stems-led-blink {
+    from { background: #5a1414; }
+    to { background: #ff3b3b; }
+}
+
+/* The pads: bevelled squares, lit while their shot sounds. The key that
+   plays each one sits in its corner. */
+.stems-pads {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+}
+.stems-pad {
+    position: relative;
+    height: 34px;
+    padding: 0;
+    font-family: 'W95FA', monospace;
+    color: #000;
+    background: #d8d8d8;
+    border: 2px outset #f0f0f0;
+    border-radius: 0;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+.stems-pad:active,
+.stems-pad.pressed {
+    border-style: inset;
+}
+.stems-pad:focus-visible {
+    outline: 1px dotted #000;
+    outline-offset: -4px;
+}
+.stems-pad-label {
+    font-size: 12px;
+    line-height: 1;
+}
+/* Each button's key, in its corner */
+.stems-key {
+    position: absolute;
+    top: 1px;
+    right: 3px;
+    font-family: 'W95FA', monospace;
+    font-size: 10px;
+    font-style: normal;
+    font-weight: normal;
+    line-height: 1;
+    letter-spacing: 0;
+    color: #707070;
+    pointer-events: none;
+}
+.stems-stem-row .radio-preset-btn,
+.stems-transport .radio-btn {
+    position: relative;
+}
+.stems-stem-row .stems-key {
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 9px;
+}
+.stems-transport .radio-btn {
+    min-width: 40px;
+    padding-right: 14px;
+}
+.stems-transport .stems-key {
+    top: 50%;
+    right: 2px;
+    transform: translateY(-50%);
+    font-size: 9px;
+}
+.stems-xfade-ends .stems-key {
+    position: static;
+}
+.stems-stem-row .radio-preset-btn.pressed,
+.stems-transport .radio-btn.pressed {
+    border-style: inset;
+}
+/* Howl's lyric pads: the line itself on the pad, a tab per part of the
+   song. Every tab keeps four rows so the window doesn't jump when you switch. */
+.stems-pads[hidden] {
+    display: none;
+}
+.stems-lyric-pads {
+    grid-template-rows: repeat(4, 38px);
+}
+.stems-lyric-pads .stems-pad {
+    height: 38px;
+    padding: 0 12px 0 4px;
+}
+.stems-lyric-pads .stems-pad-label {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+    font-size: 11px;
+    line-height: 1.05;
+    text-align: left;
+}
+.stems-tabs {
+    display: flex;
+    gap: 2px;
+}
+.stems-tab {
+    position: relative;
+    height: 18px;
+    padding: 0 18px 0 6px;
+    font-family: Tahoma, Geneva, sans-serif;
+    font-size: 9px;
+    font-weight: bold;
+    letter-spacing: 0;
+    color: #000;
+    background: #d8d8d8;
+    border: 2px outset #f0f0f0;
+    border-radius: 0;
+    cursor: pointer;
+}
+.stems-tab.on {
+    color: #fff;
+    background: #3a8dff;
+    border-style: inset;
+}
+.stems-tab .stems-key {
+    top: 50%;
+    right: 2px;
+    transform: translateY(-50%);
+    font-size: 9px;
+}
+.stems-tab.on .stems-key {
+    color: #d8f2ff;
+}
+.stems-tab.pressed {
+    border-style: inset;
+}
+.stems-adlibs .stems-pad {
+    height: 28px;
+}
+.stems-pad.loading {
+    background: #e8e8e8;
+}
+.stems-pad-a.on {
+    color: #fff;
+    background: #3a8dff;
+    box-shadow: inset 0 0 10px rgba(216, 242, 255, 0.8), 0 0 6px rgba(58, 141, 255, 0.7);
+}
+.stems-pad-b.on {
+    color: #fff;
+    background: #ff8a3d;
+    box-shadow: inset 0 0 10px rgba(255, 233, 200, 0.8), 0 0 6px rgba(255, 138, 61, 0.7);
+}
+.stems-pad.on .stems-key {
+    color: #fff;
+}
+
+/* The mixer, in the middle: three faders over the crossfader */
+.stems-mixer {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0 2px;
+}
+.stems-mixer .radio-mixer-label {
+    margin: 2px 0 6px;
+}
+.stems-faders {
+    justify-content: space-between;
+}
+.stems-fader-track {
+    height: 92px;
+    touch-action: none;
+}
+.stems-xfade-ends {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 8px;
+    font-size: 10px;
+    font-weight: bold;
+}
+.stems-xfade-value {
+    min-width: 54px;
+    padding: 1px 4px;
+    text-align: center;
+    font-family: 'W95FA', monospace;
+    font-size: 12px;
+    font-weight: normal;
+    color: #9fd8ff;
+    background: #071447;
+    border: 2px inset #d8d8d8;
+}
+/* The radio's fader groove, laid on its side */
+.stems-xfade {
+    position: relative;
+    height: 36px;
+    margin-top: 4px;
+    cursor: ew-resize;
+    touch-action: none;
+    background:
+        linear-gradient(180deg, transparent 17px, #2b2b2b 17px, #2b2b2b 19px, #f4f4f4 19px, #f4f4f4 21px, transparent 21px),
+        repeating-linear-gradient(90deg, #6a6a6a 0 1px, transparent 1px 11px) left 8px top 4px / calc(100% - 16px) 8px no-repeat,
+        repeating-linear-gradient(90deg, #6a6a6a 0 1px, transparent 1px 11px) left 8px bottom 4px / calc(100% - 16px) 8px no-repeat;
+}
+.stems-xfade:focus-visible {
+    outline: 1px dotted #000;
+}
+.stems-xfade-knob {
+    position: absolute;
+    top: 50%;
+    width: 16px;
+    height: 30px;
+    transform: translate(-50%, -50%);
+    background: linear-gradient(90deg, #ffffff 0%, #e2e2e2 45%, #a8a8a8 55%, #d6d6d6 100%);
+    border: 1px solid #000;
+    box-shadow: inset 1px 1px 0 #fff, inset -1px -1px 0 #808080, 1px 1px 2px rgba(0, 0, 0, 0.4);
+    pointer-events: none;
+}
+.stems-xfade-knob::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    bottom: 3px;
+    left: 7px;
+    width: 1px;
+    background: #000;
+}
+.stems-xfade-label {
+    margin-top: 4px;
+    text-align: center;
+}
+/* RECORD: a REC button with a lamp, the take's running time on a small LCD,
+   and SAVE MP3 once a take is done */
+.stems-mixer .stems-rec-label {
+    margin: 8px 0 5px;
+}
+.stems-rec-row {
+    display: flex;
+    gap: 6px;
+    align-items: stretch;
+}
+.stems-rec-btn {
+    position: relative;
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 26px;
+    padding-right: 14px;
+    font-weight: bold;
+    letter-spacing: 1px;
+}
+.stems-rec-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #5a1414;
+    border: 1px solid #2a0808;
+}
+.stems-rec-btn.on {
+    border-style: inset;
+}
+.stems-rec-btn.on .stems-rec-dot {
+    background: #ff3b3b;
+    box-shadow: 0 0 6px 1px rgba(255, 60, 60, 0.85);
+    animation: stems-rec-blink 1s steps(2, jump-none) infinite;
+}
+@keyframes stems-rec-blink {
+    from { opacity: 1; }
+    to { opacity: 0.25; }
+}
+.stems-rec-btn .stems-key,
+.stems-save-btn .stems-key {
+    top: 50%;
+    right: 3px;
+    transform: translateY(-50%);
+    font-size: 9px;
+}
+.stems-rec-time {
+    min-width: 54px;
+    padding: 0 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'W95FA', monospace;
+    font-size: 14px;
+    color: #9fd8ff;
+    background: #071447;
+    border: 2px inset #d8d8d8;
+}
+#stems-window.is-recording .stems-rec-time {
+    color: #ff6f6f;
+}
+.stems-save-btn {
+    position: relative;
+    width: 100%;
+    height: 26px;
+    margin-top: 5px;
+    padding-right: 14px;
+    font-weight: bold;
+    letter-spacing: 1px;
+}
+.stems-save-btn:disabled {
+    color: #808080;
+    text-shadow: 1px 1px 0 #fff;
+    cursor: default;
+}
+.stems-save-btn:disabled .stems-key {
+    color: #a0a0a0;
+    text-shadow: none;
+}
+.stems-rec-status {
+    min-height: 2.6em;
+    margin-top: 5px;
+    font-size: 10px;
+    line-height: 1.3;
+    text-align: center;
+    color: #303030;
+    overflow-wrap: anywhere;
+}
+.stems-keys-note {
+    margin-top: 4px;
+    font-size: 9px;
+    line-height: 1.5;
+    text-align: center;
+    color: #606060;
+}
+
+/* A pad hit shakes the window, like ringing the Yeat player's bell */
+#stems-window.stems-shake {
+    animation: stems-shake 0.18s linear;
+}
+@keyframes stems-shake {
+    0%, 100% { translate: 0 0; }
+    25% { translate: -2px 1px; }
+    50% { translate: 2px -1px; }
+    75% { translate: -1px 0; }
+}
+
+/* Narrower screens: the decks stack, with the mixer between them */
+@media screen and (max-width: 960px) {
+    .stems-lcd {
+        grid-template-columns: 1fr;
+        gap: 6px;
+    }
+    .stems-lcd .radio-spectrum {
+        order: -1;
+    }
+    .stems-desk {
+        grid-template-columns: 1fr;
+    }
+    .stems-faders {
+        justify-content: space-around;
+    }
+    .stems-keys-note {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #stems-window.stems-shake {
+        animation: none;
+    }
+}
