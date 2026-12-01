@@ -91,6 +91,110 @@ WARMLECHE, katseye, migos, Neil Young and Yeat - the tracks the arcade's games
 use, in `arcade/songs/`. A new station is a new entry; its LED button joins the
 row under the LCD.
 
+### stem player
+
+Two songs on one desk, in `stems.js` (loaded after `cam.js`, same shell as
+mocial fm): Howl (Like Monkey) by WARMLECHE and Playboi Carti's Location.
+Deck A, the mixer and deck B sit side by side under one LCD, so the whole
+desk is in view without scrolling.
+
+- **Stems.** An LED button per stem. Each one loops until you press it
+  again, and stems switched on mid-song join in time.
+- **Vocals.** Howl's acapella is cut line by line from the lyrics, with
+  the line printed on each pad, in four tabs: VERSE 1, HOOK, VERSE 2 and
+  OUTRO. Each sung line appears once, and "it's easy to start things" is
+  left out. Location has 16 different whole lines of Carti's, one per pad,
+  each titled with a one-word nickname (stars, cop, diamonds, location...)
+  in `titles` in `stems.js`. They're deliberately nicknames, not the
+  lyrics, which are copyrighted.
+  Every pad starts right on the voice, so it lands the moment you hit it,
+  and runs until the voice dies away or the next line starts, so held
+  notes aren't cut off.
+  Hitting a pad that's still sounding restarts it, like a sampler.
+- **Ad-libs.** Location has HAHAHA, WHAT, FWEH and FILTHY. FWEH cycles
+  through seven takes. Two of the original nine were copies of the WHAT
+  sample and were dropped. Under them are yuhh1-yuhh4: four different
+  "yuh"s from the vocal stem (long, soft, clipped, and one about an octave
+  down).
+- **Mixer.** A fader per deck, one for the pads, and a crossfader. The pads
+  skip the crossfader, so Howl's vocals work over Carti's beat.
+- **Record.** REC (key B) records everything coming out of the desk, both
+  decks and the pads, after the faders, until you hit it again. SAVE MP3
+  (key N) hands over the take as `howl-x-carti-<date>-<time>.mp3`. In Chrome
+  and Edge that's a save dialog that opens on the Desktop; other browsers
+  download it.
+
+  An AudioWorklet taps the master in 4096-frame blocks and fills silence
+  when nothing's playing, so pauses stay in the take. lamejs (cdnjs, pinned
+  with an integrity hash, loaded on the first REC) encodes it to 192 kbps
+  MP3 as it goes. Stopping is instant and nothing raw piles up in memory. A
+  take stops itself at 30 minutes.
+
+### drestem
+
+A stem player for one song, in `drestem.js` + `drestem.css` (same faceplate and
+`stems-*` styles as the stem player, one deck, no crossfader): Straight Outta
+Compton by N.W.A. Stems are INSTRUMENTAL and ACAPELLA; the pads are the
+acapella cut line by line, a tab per rapper (ICE CUBE, MC REN, EAZY-E). The
+first 16 pads of each tab have keys, like Howl's. Mixer: SONG and PADS faders
+and the same REC / SAVE MP3.
+
+The two YouTube downloads are in `dre/`. The instrumental and acapella line up
+at 0:00 (the beat's dropouts land on the acapella's gaps), so `stems/dre/` has
+them as is, the acapella cut to the instrumental's length so the looped
+stems can't drift. The line clips (`line-01.mp3` on) were cut at the times
+Whisper (faster-whisper, `medium.en`) heard each lyric, matched against the
+lyrics. The icon is the portrait cutout, pixelated.
+
+Buttons fire on press, not release. The pad shots are decoded as the window
+opens and each plays from its first sample of sound. Every button has a key,
+shown in its corner, matched by physical position (`KeyboardEvent.code`):
+
+- Pads: 1-4 / Q-R / A-F / Z-V for Howl (whichever tab is open),
+  7-0 / U-P / J-; / M-/ for Carti.
+- Howl's tabs: Shift + Q W E R.
+- Ad-libs: T Y G H. yuhh1-4: Shift + T Y G H.
+- Stems: Shift + 1-4 for Howl, Shift + 7 to = for Carti.
+- Decks: 5 and 6 play/pause, with Shift to stop.
+- Crossfader: [ and ].
+- Record: B. Save: N.
+
+The audio is in `stems/`, bounced from the files in `playboi/`:
+
+- Howl's instrumental: there's no instrumental stem, so it's the mastered
+  mp3 split in two steps.
+  1. Demucs (`htdemucs_ft`, vocals / no-vocals) separates the voice out.
+  2. The no-vocals track gets a second pass, guided by the Lead Vox, Harms
+     and Click stems: wherever the stems say a vocal is sounding, the share
+     of energy that's still voice is pulled down, by no more than 12 dB.
+
+  The stems come from the v4 mix, not the master, so neither plain phase
+  cancellation nor per-band cancellation against them worked on its own.
+  The vocal still lined up with the stems is about 29 dB below the mix; the
+  first bounce got 13 dB. The instruments under the voice lose about 1 dB
+  (2 dB at 2-8 kHz). `STEMS_AUDIO_VERSION` in `stems.js` is bumped whenever
+  a stem is re-bounced, so browsers fetch the new file.
+- The Howl stems are shifted 6575 samples (0.149 s) later to line up with
+  the mp3.
+- Location's instrumental is drums + bass + other + guitar. Its piano stem
+  is silent, so it's left out.
+- Howl's lyric lines (`line-01` to `line-42`, in tab order): word
+  timings from speech recognition (Whisper) on the vocal stems, matched
+  against the lyrics, with each cut moved to the nearest dip in the vocal.
+  The outro has no gaps, so its five lines are split on the bar grid. The
+  alignment script isn't in the repo, so re-cutting a line means redoing
+  the alignment.
+- Location's vocal shots (`vox-01` to `vox-16`) come from Whisper word
+  timings on the vocal stem, the same way. They were picked by what they
+  say, so no two pads are the same line, and checked for repeats.
+- Every button was audited for repeats twice: by sound, sliding each clip
+  along every other, and by transcribing each pad. No two buttons scored
+  above two unrelated lines. The ad-libs are trimmed to their
+  first sound; the originals had up to 2.25 s of silence up front.
+
+Each stem is fetched whole and played from a blob URL, so seeking works even
+on a dev server that ignores range requests.
+
 ### not-a-virus.exe
 
 Where the random folder used to be (it keeps the `files-icon*` ids so the
