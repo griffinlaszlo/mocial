@@ -2875,6 +2875,50 @@ body.dark-mode .cam-set-inner {
     gap: 4px;
     margin-top: 6px;
 }
+.cam-bar > .cam-btn { grid-column: auto; }
+.cam-player {
+    grid-column: span 3;
+    display: flex;
+    gap: 4px;
+    min-width: 0;
+}
+.cam-pl {
+    flex: 0 0 auto;
+    min-width: 34px;
+    padding: 6px 6px;
+    font-size: 11px;
+}
+.cam-pl.on { box-shadow: inset 1px 1px #808080, inset -1px -1px #fff; }
+.cam-pl-name {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    padding: 0 6px;
+    background: #000;
+    color: #9fd8ff;
+    font-family: 'W95FA', monospace;
+    font-size: 12px;
+    box-shadow: inset 1px 1px #808080, inset -1px -1px #fff;
+}
+.cam-pl-name span {
+    display: inline-block;
+    animation: cam-marquee 9s linear infinite;
+    animation-delay: 1.5s;
+}
+@keyframes cam-marquee {
+    0%, 15% { transform: translateX(0); }
+    85%, 100% { transform: translateX(min(0px, calc(-100% + 120px))); }
+}
+.cam-glyph-note {
+    width: auto;
+    height: auto;
+    font-style: normal;
+    font-size: 13px;
+    line-height: 10px;
+}
 .cam-tool {
     padding: 6px 4px;
 }

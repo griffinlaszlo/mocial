@@ -117,6 +117,7 @@ var VIBES = [
     { id: "stretch", label: "S L O W", note: "8x slow fold", set: { pattern: "vee", stretch: 8, smooth: true, depth: 1, rgb: 0.25 } }
 ];
 
+var react = 0;   // 0..1, how hard the current sample is hitting
 var settings = loadSettings();
 var vibeName = "CLASSIC";
 
@@ -174,9 +175,15 @@ body.innerHTML =
         (FULL
             ? '<button type="button" class="cam-btn cam-tool" data-cam="settings" aria-pressed="true" title="Settings"><i class="cam-glyph cam-glyph-gear"></i>SETTINGS</button>'
             : '<button type="button" class="cam-btn cam-tool" data-cam="random" title="Roll the dice on every setting"><i class="cam-glyph cam-glyph-dice"></i>RANDOMIZER</button>') +
+        '<button type="button" class="cam-btn cam-tool" data-cam="sample" title="Play a random sample - the camera moves to it"><i class="cam-glyph cam-glyph-note">&#9834;</i>SAMPLE</button>' +
         '<button type="button" class="cam-btn cam-tool" data-cam="snap" title="Save a picture"><i class="cam-glyph cam-glyph-snap"></i>SNAP</button>' +
         '<button type="button" class="cam-btn cam-tool" data-cam="rec" aria-pressed="false" title="Record a clip"><i class="cam-glyph cam-glyph-rec"></i>REC</button>' +
         '<button type="button" class="cam-btn cam-tool" data-cam="freeze" aria-pressed="false" title="Freeze time"><i class="cam-glyph cam-glyph-freeze"></i>FREEZE</button>' +
+        '<div class="cam-player">' +
+            '<button type="button" class="cam-btn cam-pl" data-pl="play" title="Play / pause">&#9654;</button>' +
+            '<button type="button" class="cam-btn cam-pl" data-pl="skip" title="Next track">&#9654;&#9654;|</button>' +
+            '<div class="cam-pl-name"><span>press play</span></div>' +
+        '</div>' +
     '</div>' +
     '<div class="cam-status"><span class="cam-status-vibe"></span><span class="cam-status-time"></span></div>';
 win.appendChild(body);
@@ -884,12 +891,12 @@ function drawPicture(t) {
     gl.uniform1i(uShow.colorMode, COLOR_INDEX[settings.color] || 0);
     gl.uniform1f(uShow.angle, settings.angle * Math.PI / 180);
     gl.uniform1f(uShow.repeatN, settings.repeat);
-    gl.uniform1f(uShow.wobble, settings.wobble);
+    gl.uniform1f(uShow.wobble, settings.wobble + react * 0.22);
     gl.uniform1f(uShow.flow, settings.flow);
     gl.uniform1f(uShow.slices, settings.slices);
     gl.uniform1f(uShow.smoothT, settings.smooth ? 1 : 0);
     gl.uniform1f(uShow.reverseT, settings.reverse ? 1 : 0);
-    gl.uniform1f(uShow.rgbSplit, settings.rgb);
+    gl.uniform1f(uShow.rgbSplit, settings.rgb + react * 0.3);
     gl.uniform1f(uShow.tint, settings.tint);
     gl.uniform1f(uShow.pixel, settings.pixel);
     gl.uniform1f(uShow.kaleido, settings.kaleido);
@@ -1031,6 +1038,7 @@ function loop(now) {
         if (currentTab === "time") renderControls();
     }
 
+    updateReact();
     drawPicture(now / 1000);
     if (snapWanted) {
         snapWanted = false;
@@ -1138,6 +1146,160 @@ if (FULL) {
 } else {
     toolBtns.random.addEventListener("click", surpriseMe);
 }
+
+// ===== Sample ================================================================
+// SAMPLE plays a random one-liner from the site's stems (N.W.A, Howl) and the
+// picture reacts to how loud it is: a little extra wobble, colour split and a
+// small punch-in. The settings themselves are never touched.
+
+var SAMPLES = [
+    ["stems/howl/line-03.mp3", "howl: fat cats say"],
+    ["stems/howl/line-04.mp3", "howl: i sound like howling monkey"],
+    ["stems/howl/line-05.mp3", "howl: but i'm a little mole"],
+    ["stems/howl/line-29.mp3", "howl: they call me alien"],
+    ["stems/howl/line-33.mp3", "howl: heat up the leche"],
+    ["stems/howl/line-35.mp3", "howl: pour it on my skin, baby"],
+    ["stems/howl/line-37.mp3", "howl: i am just an animal"],
+    ["stems/howl/line-38.mp3", "howl: so i'ma howl like mon"],
+    ["stems/howl/line-40.mp3", "howl: ee ee aha aha"],
+    ["stems/howl/line-41.mp3", "howl: oo-oo aha aha"],
+    ["stems/dre/line-01.mp3", "n.w.a: witness"],
+    ["stems/dre/line-02.mp3", "n.w.a: ice cube"],
+    ["stems/dre/line-04.mp3", "n.w.a: sawed off"],
+    ["stems/dre/line-26.mp3", "n.w.a: duck"],
+    ["stems/dre/line-30.mp3", "n.w.a: crazy"],
+    ["stems/dre/line-46.mp3", "n.w.a: automatic"],
+    ["stems/dre/line-52.mp3", "n.w.a: villain"],
+    ["stems/dre/line-58.mp3", "n.w.a: compton"],
+    ["stems/dre/line-61.mp3", "n.w.a: smother"],
+    ["stems/dre/line-83.mp3", "n.w.a: dope"]
+];
+var sampleCtx = null, sampleAnalyser = null, sampleData = null;
+var sampleCache = {};
+var sampleSrc = null;
+var lastSample = -1;
+var sampleLabelTimer = null;
+
+function sampleBuffer(url) {
+    if (!sampleCache[url]) {
+        sampleCache[url] = fetch(url).then(function(r) {
+            if (!r.ok) throw new Error("missing");
+            return r.arrayBuffer();
+        }).then(function(ab) {
+            return new Promise(function(ok, fail) { sampleCtx.decodeAudioData(ab, ok, fail); });
+        });
+        sampleCache[url].catch(function() { delete sampleCache[url]; });
+    }
+    return sampleCache[url];
+}
+
+function ensureAudio() {
+    if (!sampleCtx) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return false;
+        sampleCtx = new AC();
+        sampleAnalyser = sampleCtx.createAnalyser();
+        sampleAnalyser.fftSize = 512;
+        sampleAnalyser.connect(sampleCtx.destination);
+        sampleData = new Uint8Array(sampleAnalyser.fftSize);
+    }
+    if (sampleCtx.state === "suspended") sampleCtx.resume();
+    return true;
+}
+
+function playSample() {
+    if (!ensureAudio()) return;
+    var i;
+    do { i = Math.floor(Math.random() * SAMPLES.length); } while (i === lastSample && SAMPLES.length > 1);
+    lastSample = i;
+    var pickd = SAMPLES[i];
+    sampleBuffer(pickd[0]).then(function(buf) {
+        if (sampleSrc) { try { sampleSrc.stop(); } catch (e) {} }
+        var src = sampleCtx.createBufferSource();
+        src.buffer = buf;
+        src.connect(sampleAnalyser);
+        src.start();
+        sampleSrc = src;
+        src.onended = function() { if (sampleSrc === src) sampleSrc = null; };
+        statusVibe.textContent = pickd[1];
+        clearTimeout(sampleLabelTimer);
+        sampleLabelTimer = setTimeout(function() { statusVibe.textContent = "vibe: " + vibeName.toLowerCase(); }, buf.duration * 1000 + 1200);
+    }).catch(function() {
+        statusVibe.textContent = "sample wouldn't load";
+    });
+}
+
+// Called every frame: follow the sample's loudness, rise fast and fall slow
+function updateReact() {
+    var level = 0;
+    if ((sampleSrc || musicOn) && sampleAnalyser) {
+        sampleAnalyser.getByteTimeDomainData(sampleData);
+        var sum = 0;
+        for (var i = 0; i < sampleData.length; i++) {
+            var v = (sampleData[i] - 128) / 128;
+            sum += v * v;
+        }
+        level = Math.min(1, Math.sqrt(sum / sampleData.length) * 3);
+    }
+    react = level > react ? react + (level - react) * 0.6 : react * 0.92;
+    if (react < 0.003) react = 0;
+    canvas.style.transform = react ? "scale(" + (1 + react * 0.035).toFixed(4) + ")" : "";
+}
+
+toolBtns.sample.addEventListener("click", playSample);
+
+// ----- Little music player: same reaction, but for whole songs -----
+var TRACKS = [
+    ["Howl (like monkey).mp3", "Howl (Like Monkey) - Warmleche"],
+    ["Coeursica.mp3", "Coeursica"],
+    ["Pink Floyd - Time (No Intro\u29F8No Clocks).mp3", "Time - Pink Floyd"]
+];
+var music = new Audio();
+music.preload = "none";
+var musicIdx = -1, musicOn = false, musicNode = false;
+var plPlay = body.querySelector('[data-pl="play"]');
+var plSkip = body.querySelector('[data-pl="skip"]');
+var plName = body.querySelector(".cam-pl-name span");
+
+function loadTrack(i) {
+    musicIdx = (i + TRACKS.length) % TRACKS.length;
+    music.src = encodeURIComponent(TRACKS[musicIdx][0]).replace(/%2F/g, "/");
+    plName.textContent = TRACKS[musicIdx][1];
+    plName.style.animation = "none";
+    void plName.offsetWidth;
+    plName.style.animation = "";
+}
+function setMusicOn(on) {
+    musicOn = on;
+    plPlay.innerHTML = on ? "&#10074;&#10074;" : "&#9654;";
+    plPlay.classList.toggle("on", on);
+}
+function playMusic() {
+    if (!ensureAudio()) return;
+    if (!musicNode) {
+        sampleCtx.createMediaElementSource(music).connect(sampleAnalyser);
+        musicNode = true;
+    }
+    if (musicIdx < 0) loadTrack(Math.floor(Math.random() * TRACKS.length));
+    music.play().then(function() { setMusicOn(true); }).catch(function() {
+        plName.textContent = "track wouldn't load";
+        setMusicOn(false);
+    });
+}
+plPlay.addEventListener("click", function() {
+    if (musicOn) { music.pause(); setMusicOn(false); } else playMusic();
+});
+plSkip.addEventListener("click", function() {
+    loadTrack(musicIdx + 1);
+    playMusic();
+});
+music.addEventListener("ended", function() { loadTrack(musicIdx + 1); playMusic(); });
+// Closing the window stops the music, like it lets the camera go
+new MutationObserver(function() {
+    if (win.getClientRects().length === 0 && musicOn) { music.pause(); setMusicOn(false); }
+}).observe(win, { attributes: true, attributeFilter: ["style"] });
+
+
 
 // Keyboard, while the CAM window has focus: space freezes, S snaps, R records
 win.tabIndex = -1;
