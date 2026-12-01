@@ -782,8 +782,13 @@ function drawWaves() {
         wctx.fillStyle = li < 2 ? "#0b0d12" : "#0d0b10";
         wctx.fillRect(0, y0, W, lh);
         if (waves) {
+            // The lanes are worked out with time running right-to-left, then
+            // drawn mirrored, so the music scrolls left to right: what's
+            // coming is on the left, what's played drifts off to the right
+            wctx.setTransform(-1, 0, 0, 1, W, 0);
             if (L.kind === "inst") drawInstLane(d, y0, lh, mid, W, X, pps, s, k);
             else drawVoxLane(d, y0, lh, mid, W, X, pps, now, s, k);
+            wctx.setTransform(1, 0, 0, 1, 0, 0);
         }
         // lane name
         wctx.font = "bold " + (9 * k) + "px Tahoma, sans-serif";
@@ -794,13 +799,23 @@ function drawWaves() {
     var yDiv = top + 2 * (lh + gap) + gap * 0.5;
     wctx.fillStyle = "rgba(255,255,255,0.12)";
     wctx.fillRect(0, yDiv, W, Math.max(1, k));
-    // playhead
+    // pad names, drawn unmirrored at the start of each clip
+    wctx.font = (9 * k) + "px Tahoma, sans-serif";
+    wctx.fillStyle = "#fff";
+    padLabels.forEach(function(l) {
+        var tw = wctx.measureText(l.text).width;
+        wctx.fillText(l.text, Math.min(W - 2 * k, W - l.u) - tw, l.y);
+    });
+    padLabels = [];
+    // playhead, where the mirror puts it
+    var P = W - X;
     wctx.fillStyle = "#ff3b3b";
-    wctx.fillRect(X - k, 0, 2 * k, H);
+    wctx.fillRect(P - k, 0, 2 * k, H);
     wctx.beginPath();
-    wctx.moveTo(X - 6 * k, 0); wctx.lineTo(X + 6 * k, 0); wctx.lineTo(X, 7 * k); wctx.closePath();
+    wctx.moveTo(P - 6 * k, 0); wctx.lineTo(P + 6 * k, 0); wctx.lineTo(P, 7 * k); wctx.closePath();
     wctx.fill();
 }
+var padLabels = [];
 
 function drawInstLane(d, y0, lh, mid, W, X, pps, s, k) {
     var w = waves[d.wave.inst], t0 = songNow(d), rate = d.rate;
@@ -857,9 +872,7 @@ function drawVoxLane(d, y0, lh, mid, W, X, pps, now, s, k) {
         }
         wctx.globalAlpha = 1;
         if (x0 + 4 * k < W && x0 + ev.env.length * step > 0) {
-            wctx.fillStyle = "#fff";
-            wctx.font = (9 * k) + "px Tahoma, sans-serif";
-            wctx.fillText(ev.label, Math.max(2 * k, x0 + 3 * k), y0 + lh - 5 * k);
+            padLabels.push({ text: ev.label, u: Math.max(2 * k, x0 + 3 * k), y: y0 + lh - 5 * k });
         }
     });
     // forget what's scrolled off the left
