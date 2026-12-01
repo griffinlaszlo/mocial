@@ -1,0 +1,62 @@
+/* V0 drestem: the window and its layout (the icon rules live in ../drestem.css) */
+#drestem-v0-window {
+    display: none;
+    width: 700px;
+    max-width: calc(100vw - 16px);
+    left: 10vw;
+    top: 2vw;
+    text-align: left;
+}
+#drestem-v0-window.stems-shake {
+    animation: stems-shake 0.18s linear;
+}
+#drestem-v0-window.is-recording .stems-rec-time {
+    color: #c00000;
+}
+.drestem-inner .stems-lcd {
+    grid-template-columns: 1fr 300px;
+}
+.drestem-inner .stems-lcd-name {
+    color: #ffd966;
+}
+.drestem-inner .stems-desk {
+    grid-template-columns: 1fr 150px;
+}
+.drestem-inner .stems-deck-title::before {
+    background: #e0b83c;
+}
+.drestem-inner .stems-pad {
+    height: 38px;
+}
+.drestem-inner .stems-pad-label {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    padding: 0 2px;
+    font-size: 10px;
+    line-height: 1.1;
+}
+.drestem-inner .stems-tab.on,
+.drestem-inner .stems-pad-a.on {
+    color: #000;
+    background: #e0b83c;
+}
+.drestem-inner .stems-tab.on .stems-key {
+    color: #5a4410;
+}
+
+@media screen and (max-width: 720px) {
+    .drestem-inner .stems-lcd,
+    .drestem-inner .stems-desk {
+        grid-template-columns: 1fr;
+    }
+    .drestem-inner .stems-lcd .radio-spectrum {
+        order: -1;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    #drestem-v0-window.stems-shake {
+        animation: none;
+    }
+}

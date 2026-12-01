@@ -1,0 +1,12 @@
+Earlier stem player designs, rebuilt from the edits that made them. Pick one
+with the V switch in the title bar (`player-versions.js`); the older ones load
+the first time you pick them, the newest is the live `stems.js`. They run on
+today's audio in `stems/`: Howl's pads play its line clips, since the old vox
+clips were re-cut.
+
+- `v0-first-desk` - the first desk: long chops of each song, a crossfader and a
+  fader per deck.
+- `v1-short-shots` - short vocal shots on a 4x4 grid and buttons that fire on
+  the press.
+- V2 (live: `../stems.js`) - Howl's acapella cut by lyric line in tabs, ad-libs,
+  and REC / SAVE MP3.

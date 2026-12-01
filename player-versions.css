@@ -1,0 +1,59 @@
+/* The V0 / V1 / V2 switch in the title bar of the stem player and drestem
+   (player-versions.js), and the window rules the older stem player versions
+   need now that each has an id of its own. */
+.pv-switch {
+    position: absolute;
+    top: 50%;
+    right: 76px;
+    display: flex;
+    gap: 2px;
+    transform: translateY(-50%);
+}
+.pv-btn {
+    min-width: 24px;
+    height: 16px;
+    padding: 0 4px;
+    font-family: Tahoma, Geneva, sans-serif;
+    font-size: 10px;
+    font-weight: bold;
+    line-height: 12px;
+    color: #000;
+    background: #c0c0c0;
+    border: 1px outset #f0f0f0;
+    border-radius: 0;
+    cursor: pointer;
+}
+.pv-btn:hover {
+    background: #d8d8d8;
+}
+.pv-btn.on {
+    color: #fff;
+    background: #10205a;
+    border-style: inset;
+    cursor: default;
+}
+.pv-btn:focus-visible {
+    outline: 1px dotted #fff;
+    outline-offset: 1px;
+}
+
+/* stems-versions/: the same window as #stems-window in main.css */
+.stems-legacy {
+    display: none;
+    width: 960px;
+    max-width: calc(100vw - 16px);
+    left: 6vw;
+    top: 2vw;
+    text-align: left;
+}
+.stems-legacy.stems-shake {
+    animation: stems-shake 0.18s linear;
+}
+.stems-legacy.is-recording .stems-rec-time {
+    color: #ff6f6f;
+}
+@media (prefers-reduced-motion: reduce) {
+    .stems-legacy.stems-shake {
+        animation: none;
+    }
+}
