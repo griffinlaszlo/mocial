@@ -1,0 +1,95 @@
+/* ===== drestem ===============================================================
+   The stem player's faceplate (the stems-* rules in main.css) with one deck:
+   the deck and the mixer side by side under an LCD with one readout. Gold,
+   after the frame in the icon, instead of the stem player's blue and orange. */
+#drestem-icon-group {
+    top: 430px;
+    right: 152px;
+}
+#drestem-icon {
+    -webkit-user-drag: none;
+    user-drag: none;
+    user-select: none;
+    position: absolute;
+    top: 0;
+    right: 28px;
+    width: 44px;
+    height: auto;
+    image-rendering: pixelated;
+}
+#drestem-icon-label {
+    position: absolute;
+    top: 48px;
+    right: 0;
+    width: 100px;
+    text-align: center;
+    font-family: 'W95FA', sans-serif;
+    font-size: 13px;
+    line-height: 1.2;
+}
+#drestem-icon-label a {
+    color: #fff;
+    text-decoration: none;
+}
+
+#drestem-window {
+    display: none;
+    width: 700px;
+    max-width: calc(100vw - 16px);
+    left: 10vw;
+    top: 2vw;
+    text-align: left;
+}
+#drestem-window.stems-shake {
+    animation: stems-shake 0.18s linear;
+}
+#drestem-window.is-recording .stems-rec-time {
+    color: #c00000;
+}
+.drestem-inner .stems-lcd {
+    grid-template-columns: 1fr 300px;
+}
+.drestem-inner .stems-lcd-name {
+    color: #ffd966;
+}
+.drestem-inner .stems-desk {
+    grid-template-columns: 1fr 150px;
+}
+.drestem-inner .stems-deck-title::before {
+    background: #e0b83c;
+}
+.drestem-inner .stems-pad {
+    height: 38px;
+}
+.drestem-inner .stems-pad-label {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    padding: 0 2px;
+    font-size: 10px;
+    line-height: 1.1;
+}
+.drestem-inner .stems-tab.on,
+.drestem-inner .stems-pad-a.on {
+    color: #000;
+    background: #e0b83c;
+}
+.drestem-inner .stems-tab.on .stems-key {
+    color: #5a4410;
+}
+
+@media screen and (max-width: 720px) {
+    .drestem-inner .stems-lcd,
+    .drestem-inner .stems-desk {
+        grid-template-columns: 1fr;
+    }
+    .drestem-inner .stems-lcd .radio-spectrum {
+        order: -1;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    #drestem-window.stems-shake {
+        animation: none;
+    }
+}
