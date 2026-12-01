@@ -4500,3 +4500,22 @@ body.dark-mode .cam-set-inner {
     0%, 100% { transform: translateY(0); }
     50% { transform: translateY(-3px); }
 }
+
+/* Windows with a version dropdown (clouds): give the title bar's right side
+   room for it, and dress the <select> like the buttons beside it */
+.has-versions .window-title { width: 30%; }
+.has-versions .window-icons { width: 70%; }
+.window-icons .version-select {
+    vertical-align: middle;
+    box-sizing: content-box;
+    height: 18px;
+    max-width: 150px;
+    margin-right: 6px;
+    padding: 0 2px;
+    border: 1px outset #dad7d2;
+    border-radius: 0;
+    background: #d8d8d8;
+    color: #000;
+    font: bold 11px Tahoma, Geneva, sans-serif;
+    cursor: url('cursor-pointer.png') 8 0, pointer;
+}

@@ -1172,7 +1172,17 @@ var arcadeGames = [
 // but its window is built and unloaded exactly like the games' are. at is
 // where it opens, in place of the arcade's cascade beside the folder.
 var cloudsGame = { id: "clouds", size: [640, 400], name: "clouds", title: "CLOUDS", src: "games/clouds.html",
-    icon: "clouds-icon.svg", at: ["22vw", "6vw"] };
+    icon: "clouds-icon.svg", at: ["22vw", "6vw"],
+    // Every version of clouds we've made, newest first, for the dropdown in
+    // its title bar. The newest is games/clouds.html itself; older ones are
+    // frozen copies in games/clouds-versions. Add a new one by copying the
+    // current clouds.html there before changing it, then listing it here.
+    versions: [
+        { label: "latest",                 src: "games/clouds.html" },
+        { label: "v3 cinematic two-pass", src: "games/clouds-versions/v3-cinematic-two-pass.html" },
+        { label: "v2 volumetric tower",    src: "games/clouds-versions/v2-volumetric-tower.html" },
+        { label: "v1 flat sprites",        src: "games/clouds-versions/v1-flat-sprites.html" }
+    ] };
 
 // Desktop folders that open a window listing their contents as folder icons.
 // Clicking the icon opens just that window; its contents open individually
@@ -2450,7 +2460,7 @@ var ARCADE_ROOT = "arcade/";
 // Cache-buster for the game pages, like the ?v= on main.js. Bump it after
 // editing any file under arcade/games or browsers keep showing the old copy.
 // The games only read the query keys they know, so the extra one is ignored.
-var ARCADE_VERSION = 2;
+var ARCADE_VERSION = 12;
 var arcadeCascade = 0;
 
 (function buildGameWindows() {
@@ -2463,7 +2473,26 @@ var arcadeCascade = 0;
         win.style.setProperty("--game-w", game.size[0]);
         win.style.setProperty("--game-h", game.size[1]);
 
-        win.appendChild(buildWindowChrome(win, game.title));
+        var chrome = buildWindowChrome(win, game.title);
+        win.appendChild(chrome);
+
+        // The src the window loads. A game with versions gets a dropdown in
+        // its title bar that swaps this and reloads the frame.
+        var currentSrc = game.src;
+        var versionSelect = null;
+        if (game.versions) {
+            win.classList.add("has-versions");
+            versionSelect = document.createElement("select");
+            versionSelect.className = "version-select";
+            versionSelect.setAttribute("aria-label", "Version");
+            game.versions.forEach(function(v) {
+                var o = document.createElement("option");
+                o.value = v.src; o.textContent = v.label;
+                versionSelect.appendChild(o);
+            });
+            var iconsBox = chrome.querySelector(".window-icons");
+            iconsBox.insertBefore(versionSelect, iconsBox.firstChild);
+        }
 
         var inner = document.createElement("div");
         inner.className = "popup-inner-wrapper";
@@ -2478,6 +2507,17 @@ var arcadeCascade = 0;
         inner.appendChild(frame);
         win.appendChild(inner);
         document.body.appendChild(win);
+
+        function gameUrl(src) {
+            return ARCADE_ROOT + src + (src.indexOf("?") === -1 ? "?" : "&") + "v=" + ARCADE_VERSION;
+        }
+        if (versionSelect) {
+            versionSelect.addEventListener("change", function() {
+                currentSrc = versionSelect.value;
+                if (frame.getAttribute("src")) frame.src = gameUrl(currentSrc);
+                try { frame.contentWindow.focus(); } catch (e) {}
+            });
+        }
 
         new MutationObserver(function() {
             var showing = win.style.display !== "none" && win.getClientRects().length > 0;
@@ -2494,8 +2534,7 @@ var arcadeCascade = 0;
                     win.style.left = "calc(46vw + " + step + "px)";
                     win.style.top = "calc(3vw + " + step + "px)";
                 }
-                frame.src = ARCADE_ROOT + game.src +
-                    (game.src.indexOf("?") === -1 ? "?" : "&") + "v=" + ARCADE_VERSION;
+                frame.src = gameUrl(currentSrc);
                 // Most games listen for keys, so hand them the keyboard
                 setTimeout(function() {
                     try { frame.contentWindow.focus(); } catch (e) {}

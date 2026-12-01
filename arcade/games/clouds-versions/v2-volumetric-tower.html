@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>clouds</title>
+<!--
+  clouds - a slow flight through real volumetric cumulus. Inspired by
+  mr.doob's "Clouds" (mrdoob.com/#/131/clouds).
+
+  Nothing here is a picture of a cloud. Every pixel casts a ray into a 3D
+  density field (layered noise, shaped into a flat-bottomed, domed cloud
+  layer), steps along it, and at each step asks how much sunlight survives the
+  trip through the cloud to reach that point. Thick parts are shaded, thin
+  edges glow where the sun shines through them, and distant cloud melts into
+  haze. Because it's a real volume, flying "through" a cloud actually is.
+
+  No libraries, no images. Plain WebGL, one fragment shader. It renders at a
+  reduced resolution and is scaled up; soft clouds hide that well.
+
+  Mouse left/right turns, up/down climbs and dives (climb high enough and you
+  break out above the tops). Let go and it levels out and drifts.
+-->
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#4a88c8}
+  canvas{display:block;width:100%;height:100%;cursor:crosshair;touch-action:none}
+  #hint{position:fixed;left:0;right:0;bottom:12px;text-align:center;pointer-events:none;
+    font:600 10px/1 "Helvetica Neue",Arial,sans-serif;letter-spacing:.18em;text-transform:uppercase;
+    color:rgba(255,255,255,.92);text-shadow:0 1px 8px rgba(10,50,110,.6);
+    opacity:1;transition:opacity 2.5s}
+  #hint.gone{opacity:0}
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<div id="hint">move the mouse to steer</div>
+<script>
+(function(){
+  var SPEED = 60;             // units per second - slow on purpose
+  var FOV = 64;               // vertical field of view, degrees
+  var RES = 0.8;             // render scale; the raymarch is the expensive part
+  var MAX_TURN = 0.34;        // radians per second at full mouse deflection
+  var MAX_PITCH = 0.5;        // radians of climb / dive at full deflection
+  var CEILING = 1000, FLOOR = -120;
+
+  var canvas = document.getElementById("sky");
+  var gl = canvas.getContext("webgl", { antialias: false, alpha: false });
+  if (!gl) {
+    document.body.style.background = "linear-gradient(#0f4aa3, #94c0ea)";
+    return;
+  }
+
+  var VS =
+    "attribute vec2 pos; varying vec2 ndc;" +
+    "void main(){ ndc = pos; gl_Position = vec4(pos, 0.0, 1.0); }";
+
+  var FS = [
+    "#ifdef GL_FRAGMENT_PRECISION_HIGH",
+    "precision highp float;",
+    "#else",
+    "precision mediump float;",
+    "#endif",
+    "varying vec2 ndc;",
+    "uniform vec3 eye, fwd, right, up, sun;",
+    "uniform vec2 tanHalf, roll;",
+    "uniform float time;",
+
+    "const float BASE = -200.0;",   // flat bottoms of the clouds
+    "const float TOP  = 980.0;",    // top of the space we march through
+    "const float FTOP = 620.0;",    // top of the ambient cloud sea
+    "const vec3 HC = vec3(5380.0, -60.0, 4150.0);",   // the big tower you start beside
+    "const float SIGMA = 0.022;",   // how thick the cloud stuff is
+    "const float FAR = 3200.0;",
+    "const vec3 HORIZON = vec3(0.58, 0.76, 0.95);",
+    "const vec3 ZENITH  = vec3(0.03, 0.24, 0.64);",
+
+    // 3D value noise
+    "float hash(vec3 p){",
+    "  p = fract(p * 0.3183099 + 0.1); p *= 17.0;",
+    "  return fract(p.x * p.y * p.z * (p.x + p.y + p.z));",
+    "}",
+    "float noise(vec3 x){",
+    "  vec3 i = floor(x), f = fract(x);",
+    "  f = f * f * (3.0 - 2.0 * f);",
+    "  return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x),",
+    "                 mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),",
+    "             mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x),",
+    "                 mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);",
+    "}",
+    "float fbm(vec3 p){",
+    "  float a = 0.5, s = 0.0;",
+    "  for (int i = 0; i < 4; i++){ s += a * noise(p); p = p * 2.03 + vec3(11.7, 3.1, 7.3); a *= 0.5; }",
+    "  return s / 0.9375;",
+    "}",
+
+    // Cloud density at a point. detail adds the fine, wispy erosion that
+    // only matters up close.
+    "vec3 h3(vec3 p){",
+    "  p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6)));",
+    "  return fract(sin(p) * 43758.5453);",
+    "}",
+    // distance to the nearest random point: gives round, cell-like bumps
+    "float worley(vec3 x){",
+    "  vec3 i = floor(x), f = fract(x); float d = 4.0;",
+    "  for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) for (int c = -1; c <= 1; c++){",
+    "    vec3 g = vec3(float(a), float(b), float(c));",
+    "    vec3 r = g + h3(i + g) - f; d = min(d, dot(r, r));",
+    "  }",
+    "  return sqrt(d);",
+    "}",
+    "float dome(float d){ return sqrt(max(1.0 - d * d * 1.25, 0.0)); }",
+    "float smin(float a, float b, float k){ float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0); return mix(b, a, h) - k * h * (1.0 - h); }",
+    "float lobe(vec3 r, vec3 c, float rad){ return length(r - c) - rad; }",
+    // One hand-built towering cumulus: a heap of big round billows with a flat
+    // base, then eroded with billowy noise so every lobe grows smaller lobes
+    "float heroDensity(vec3 p){",
+    "  vec3 r = p - HC;",
+    "  if (dot(r, r) > 1.0e6) return 0.0;",
+    "  float s = lobe(r, vec3(0.0, 40.0, 0.0), 340.0);",
+    "  s = smin(s, lobe(r, vec3(-260.0, 110.0, 60.0), 270.0), 22.0);",
+    "  s = smin(s, lobe(r, vec3(250.0, 120.0, -40.0), 280.0), 22.0);",
+    "  s = smin(s, lobe(r, vec3(30.0, 330.0, 10.0), 270.0), 22.0);",
+    "  s = smin(s, lobe(r, vec3(-150.0, 380.0, 0.0), 210.0), 22.0);",
+    "  s = smin(s, lobe(r, vec3(160.0, 470.0, 30.0), 215.0), 22.0);",
+    "  s = smin(s, lobe(r, vec3(10.0, 600.0, 0.0), 190.0), 22.0);",
+    "  s = smin(s, lobe(r, vec3(-70.0, 700.0, 20.0), 130.0), 22.0);",
+    "  s = smin(s, lobe(r, vec3(110.0, 730.0, -10.0), 110.0), 22.0);",
+    "  float b = dome(worley(p * 0.0085)) * 52.0 + dome(worley(p * 0.02 + 3.7)) * 20.0",
+    "          + (noise(p * 0.0045) * 2.0 - 1.0) * 28.0;",
+    "  s -= b - 42.0;",
+    "  s = max(s, (HC.y - 120.0) - p.y);",
+    "  return clamp(-s / 24.0, 0.0, 1.0);",
+    "}",
+    "float fieldDensity(vec3 p, float detail){",
+    "  float h = (p.y - BASE) / (FTOP - BASE);",
+    "  if (h < 0.0 || h > 1.0) return 0.0;",
+    "  float prof = smoothstep(0.0, 0.10, h) * smoothstep(1.0, 0.45, h);",
+    // low-frequency billows decide where the clouds are...
+    "  vec3 q = p * 0.00115 + vec3(time * 0.004, 0.0, 0.0);",
+    "  float n = fbm(q * vec3(1.0, 1.35, 1.0));",
+    // ...and how tall each one grows
+    "  float cover = n * (0.35 + 0.65 * prof) + 0.10 * prof;",
+    "  float d = smoothstep(0.53, 0.66, cover);",
+    "  if (detail > 0.0 && d > 0.0){",
+    "    float e = (1.0 - abs(noise(p * 0.0085) * 2.0 - 1.0)) * 0.5 + (1.0 - abs(noise(p * 0.021) * 2.0 - 1.0)) * 0.32 + noise(p * 0.055) * 0.18;",
+    "    d = clamp(d - e * 0.62 * detail * (1.0 - 0.4 * d), 0.0, 1.0);",
+    "  }",
+    "  return d;",
+    "}",
+    "float density(vec3 p, float detail){ return max(fieldDensity(p, detail), heroDensity(p)); }",
+
+    "float hg(float c, float g){ float g2 = g * g; return (1.0 - g2) / (4.0 * 3.14159 * pow(1.0 + g2 - 2.0 * g * c, 1.5)); }",
+
+    "vec3 skyColor(vec3 d){",
+    "  vec3 col = mix(HORIZON, ZENITH, pow(smoothstep(-0.02, 0.85, d.y), 0.7));",
+    "  col = mix(col, HORIZON * 1.04, smoothstep(0.0, -0.35, d.y));",
+    "  float sd = max(dot(d, sun), 0.0);",
+    "  col += vec3(1.0, 0.93, 0.78) * (pow(sd, 8.0) * 0.28 + pow(sd, 220.0) * 1.2);",
+    "  return col;",
+    "}",
+
+    "void main(){",
+    "  vec2 p = vec2(ndc.x * roll.x + ndc.y * roll.y, -ndc.x * roll.y + ndc.y * roll.x);",
+    "  vec3 dir = normalize(fwd + right * p.x * tanHalf.x + up * p.y * tanHalf.y);",
+    "  vec3 sky = skyColor(dir);",
+
+    // Where the ray crosses the cloud layer
+    "  float t0 = 0.0, t1 = FAR;",
+    "  if (abs(dir.y) < 1e-4){",
+    "    if (eye.y < BASE || eye.y > TOP) t1 = 0.0;",
+    "  } else {",
+    "    float ta = (BASE - eye.y) / dir.y, tb = (TOP - eye.y) / dir.y;",
+    "    t0 = max(0.0, min(ta, tb)); t1 = min(FAR, max(ta, tb));",
+    "  }",
+    "  if (t1 <= t0){ gl_FragColor = vec4(sky, 1.0); return; }",
+
+    "  float cosS = dot(dir, sun);",
+    "  float phase = 0.35 + 1.9 * hg(cosS, 0.55) + 0.7 * hg(cosS, -0.25);",
+    "  vec3 sunCol = vec3(1.0, 0.96, 0.88) * 2.5;",
+    "  float T = 1.0; vec3 acc = vec3(0.0);",
+    // dither the start so the step layers don't show as bands
+    "  float t = t0 + hash(vec3(gl_FragCoord.xy, time * 7.0)) * (8.0 + t0 * 0.03);",
+    "  for (int i = 0; i < 96; i++){",
+    "    if (t > t1 || T < 0.015) break;",
+    "    float dt = 10.0 + t * 0.04;",
+    "    vec3 pos = eye + dir * t;",
+    "    float d = density(pos, 1.0 - smoothstep(600.0, 2200.0, t));",
+    "    if (d > 0.002){",
+    // how much sunlight gets to this point through the cloud above/around it
+    "      float ld = 0.0;",
+    "      ld += density(pos + sun * 14.0, 0.0) * 1.5;",
+    "      ld += density(pos + sun * 40.0, 0.0) * 1.8;",
+    "      ld += density(pos + sun * 120.0, 0.0) * 2.4;",
+    "      ld += density(pos + sun * 240.0, 0.0) * 4.0;",
+    "      float shadow = exp(-ld * 20.0 * SIGMA * 2.6);",
+    "      float h = clamp((pos.y - BASE) / (TOP - BASE), 0.0, 1.0);",
+    "      vec3 ambient = mix(vec3(0.40, 0.50, 0.70), vec3(0.74, 0.85, 1.0), h);",
+    "      float powder = 1.0 - exp(-d * 3.5);",
+    "      vec3 lum = ambient * (0.5 + 0.5 * powder) + sunCol * shadow * phase * (0.45 + 0.55 * powder);",
+    // distant cloud washes out into haze
+    "      lum = mix(lum, HORIZON * 1.05, 1.0 - exp(-t * 0.00028));",
+    "      float a = 1.0 - exp(-d * SIGMA * dt * 4.5);",
+    "      acc += T * a * lum;",
+    "      T *= 1.0 - a;",
+    "    }",
+    "    t += dt;",
+    "  }",
+    "  vec3 col = acc + T * sky;",
+    "  vec3 over = max(col - 0.85, 0.0);",   // soft shoulder so highlights don't clip
+    "  col = min(col, vec3(0.85)) + 0.15 * (1.0 - exp(-over * 6.0));",
+    "  gl_FragColor = vec4(col, 1.0);",
+    "}"
+  ].join("\n");
+
+  function shader(type, src) {
+    var s = gl.createShader(type);
+    gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+      document.body.style.background = "linear-gradient(#0f4aa3, #94c0ea)";
+      throw gl.getShaderInfoLog(s);
+    }
+    return s;
+  }
+  var prog = gl.createProgram();
+  gl.attachShader(prog, shader(gl.VERTEX_SHADER, VS));
+  gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FS));
+  gl.linkProgram(prog);
+  gl.useProgram(prog);
+
+  var buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  var aPos = gl.getAttribLocation(prog, "pos");
+  gl.enableVertexAttribArray(aPos);
+  gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+  function U(n) { return gl.getUniformLocation(prog, n); }
+  var uEye = U("eye"), uFwd = U("fwd"), uRight = U("right"), uUp = U("up"),
+      uRoll = U("roll"), uTime = U("time");
+
+  var sunDir = (function(){ var v = [-0.5, 0.52, -0.69], l = Math.hypot(v[0], v[1], v[2]);
+    return [v[0] / l, v[1] / l, v[2] / l]; })();
+  gl.uniform3fv(U("sun"), sunDir);
+
+  // ---------- size ----------
+  var W = 1, H = 1, tanY = Math.tan(FOV * Math.PI / 360);
+  function resize() {
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = Math.max(2, Math.round(W * RES));
+    canvas.height = Math.max(2, Math.round(H * RES));
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.uniform2f(U("tanHalf"), tanY * W / H, tanY);
+  }
+  resize();
+  window.addEventListener("resize", resize);
+
+  // ---------- steering ----------
+  // The pointer, -1..1 from the middle of the window. With no pointer the
+  // plane drifts on a lazy S-curve of its own.
+  var px = 0, py = 0, active = false, hint = document.getElementById("hint");
+  function point(e) {
+    px = Math.max(-1, Math.min(1, (e.clientX / W) * 2 - 1));
+    py = Math.max(-1, Math.min(1, (e.clientY / H) * 2 - 1));
+    active = true;
+    if (hint) { hint.classList.add("gone"); hint = null; }
+  }
+  window.addEventListener("pointermove", point);
+  window.addEventListener("pointerdown", point);
+  document.addEventListener("pointerleave", function() { active = false; });
+  window.addEventListener("blur", function() { active = false; });
+  setTimeout(function() { if (hint) hint.classList.add("gone"); }, 9000);
+
+  // A little dead zone in the middle, and a curve so the centre is gentle
+  function shape(v) {
+    var a = Math.max(0, Math.abs(v) - 0.05) / 0.95;
+    return (v < 0 ? -1 : 1) * a * (0.45 + 0.55 * a);
+  }
+
+  // ---------- fly ----------
+  var yaw = 0.4, pitch = -0.08, yawRate = 0;
+  var ex = 5156, ey = 740, ez = 4632;
+  var clock = 0, last = 0;
+
+  function frame(now) {
+    var dt = last ? Math.min((now - last) / 1000, 0.1) : 0;
+    last = now;
+    clock += dt;
+
+    var ix = active ? shape(px) : 0.2 * Math.sin(clock * 0.11);
+    var iy = active ? shape(py) : 0.1 * Math.sin(clock * 0.07 + 1.3);
+    yawRate += (ix * MAX_TURN - yawRate) * (1 - Math.exp(-dt / 1.3));
+    pitch += (-iy * MAX_PITCH - pitch) * (1 - Math.exp(-dt / 1.1));
+    yaw += yawRate * dt;
+    var roll = yawRate * 0.8;            // bank into the turn
+
+    var sy = Math.sin(yaw), cy = Math.cos(yaw), sp = Math.sin(pitch), cp = Math.cos(pitch);
+    var Fx = sy * cp, Fy = sp, Fz = -cy * cp;
+    var Rx = cy, Rz = sy;
+    var Ux = -sy * sp, Uy = cp, Uz = cy * sp;
+
+    ex += Fx * SPEED * dt;
+    ez += Fz * SPEED * dt;
+    ey = Math.max(FLOOR, Math.min(CEILING, ey + Fy * SPEED * dt));
+
+    gl.uniform3f(uEye, ex, ey, ez);
+    gl.uniform3f(uFwd, Fx, Fy, Fz);
+    gl.uniform3f(uRight, Rx, 0, Rz);
+    gl.uniform3f(uUp, Ux, Uy, Uz);
+    gl.uniform2f(uRoll, Math.cos(roll), Math.sin(roll));
+    gl.uniform1f(uTime, clock % 1000);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    requestAnimationFrame(frame);
+  }
+  // Only time spent on screen counts, so coming back to the tab carries on
+  // from where it was instead of lurching forward
+  document.addEventListener("visibilitychange", function() { last = 0; });
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

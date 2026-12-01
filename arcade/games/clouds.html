@@ -5,19 +5,29 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>clouds</title>
 <!--
-  clouds — flying low over an endless cloud bank. A from-scratch rebuild of
-  the idea behind mr.doob's "Clouds" (mrdoob.com/#/131/clouds): thousands of
-  flat cloud sprites strung out ahead of the camera, faded into a blue fog.
+  clouds - a slow flight through real volumetric cumulus. Inspired by
+  mr.doob's "Clouds" (mrdoob.com/#/131/clouds).
 
-  No libraries and no image files. Plain WebGL, and the cloud sprite is
-  painted onto a canvas at load. Move the mouse (or drag a finger) to steer.
+  Nothing here is a picture of a cloud. Every pixel casts a ray into a 3D
+  density field, steps along it, and at each step asks how much sunlight
+  survives the trip through the cloud to reach that point (with a multiple-
+  scattering approximation, so thick cloud glows instead of going black, and a
+  two-lobe phase function so thin edges flare silver when the sun is behind
+  them). Distant cloud melts into haze. Because it's a real volume, flying
+  "through" a cloud actually is.
 
-  Two identical strips of clouds sit end to end; the camera flies down the
-  first and, as it reaches the end, jumps back to the matching spot in it,
-  so the flight never ends and never visibly loops.
+  Two passes. The raymarch renders at a reduced, self-adjusting resolution into
+  a small texture (it speeds up or slows down to hold a steady frame rate); a
+  cheap second pass then smooths the march noise away with an edge-aware blur,
+  upscales, and adds the vignette and a touch of film grain.
+
+  No libraries, no images. Plain WebGL.
+
+  Mouse left/right turns, up/down climbs and dives (climb high enough and you
+  break out above the tops). Let go and it levels out and drifts.
 -->
 <style>
-  html,body{margin:0;height:100%;overflow:hidden;background:#326697}
+  html,body{margin:0;height:100%;overflow:hidden;background:#2f6bb8}
   canvas{display:block;width:100%;height:100%;cursor:crosshair;touch-action:none}
 </style>
 </head>
@@ -25,225 +35,457 @@
 <canvas id="sky"></canvas>
 <script>
 (function(){
-  var COUNT = 8000;          // clouds per strip; a strip is COUNT units long
-  var SPEED = 0.03;          // units per millisecond
-  var FOG_NEAR = -100, FOG_FAR = 3000;
-  var SKY_TOP = [0x1e/255, 0x48/255, 0x77/255];
-  var FOG = [0x45/255, 0x84/255, 0xb4/255];
+  var SPEED = 60;             // units per second - slow on purpose
+  var FOV = 58;               // vertical field of view, degrees (a little long-lens, calmer)
+  var MAX_TURN = 0.34;        // radians per second at full mouse deflection
+  var MAX_PITCH = 0.5;        // radians of climb / dive at full deflection
+  var CEILING = 1000, FLOOR = -120;
+  // The raymarch resolution adapts to the machine: it starts here, drops when
+  // frames are slow and creeps back up when there is room to spare.
+  var RES_START = 0.7, RES_MIN = 0.3, RES_MAX = 1.0;
 
   var canvas = document.getElementById("sky");
   var gl = canvas.getContext("webgl", { antialias: false, alpha: false });
   if (!gl) {
-    document.body.style.background = "linear-gradient(#1e4877, #4584b4 50%)";
+    document.body.style.background = "linear-gradient(#0f4aa3, #94c0ea)";
     return;
   }
 
-  // Seeded, so the cloud bank is the same every time it's opened
-  var seed = 131;
-  function rand() {
-    seed = (seed * 16807) % 2147483647;
-    return (seed - 1) / 2147483646;
-  }
+  var VS =
+    "attribute vec2 pos; varying vec2 ndc;" +
+    "void main(){ ndc = pos; gl_Position = vec4(pos, 0.0, 1.0); }";
 
-  // ---------- the cloud sprite ----------
-  // A cluster of soft white puffs, wider than tall with a flatter base,
-  // then shaded blue-grey toward the bottom so the bank has some weight.
-  function paintCloud() {
-    var S = 256, c = document.createElement("canvas");
-    c.width = c.height = S;
-    var g = c.getContext("2d");
-    for (var k = 0; k < 46; k++) {
-      var a = rand() * Math.PI * 2, d = Math.sqrt(rand());
-      var x = S / 2 + Math.cos(a) * d * 62;
-      var y = S / 2 + 10 + Math.sin(a) * d * 26 - rand() * 20;
-      var r = 22 + rand() * 34;
-      var grad = g.createRadialGradient(x, y, 0, x, y, r);
-      grad.addColorStop(0, "rgba(255,255,255,0.32)");
-      grad.addColorStop(0.55, "rgba(255,255,255,0.14)");
-      grad.addColorStop(1, "rgba(255,255,255,0)");
-      g.fillStyle = grad;
-      g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  // ---------------------------------------------------------------- pass 1
+  var FS = [
+    "#ifdef GL_FRAGMENT_PRECISION_HIGH",
+    "precision highp float;",
+    "#else",
+    "precision mediump float;",
+    "#endif",
+    "varying vec2 ndc;",
+    "uniform vec3 eye, fwd, right, up, sun;",
+    "uniform vec2 tanHalf, roll;",
+    "uniform float time;",
+
+    "const float BASE = -200.0;",   // flat bottoms of the cumulus
+    "const float FTOP = 900.0;",    // top of the ambient cumulus
+    "const float DB = -470.0;",     // the low deck of stratus that fills the gaps
+    "const float DT = -250.0;",
+    "const float TOP  = 980.0;",    // top of the space we march through
+    "const vec3 HC = vec3(5380.0, -60.0, 4150.0);",   // the big tower you start beside
+    "const float SIGMA = 0.075;",   // extinction per unit of density (view rays)
+    "const float LSIG  = 0.17;",   // ... along the sun ray
+    "const float FAR = 3400.0;",
+    // linear-light colours
+    "const vec3 HORIZON = vec3(0.60, 0.77, 0.94);",   // sky is graded in display space
+    "const vec3 ZENITH  = vec3(0.06, 0.22, 0.60);",
+    "const vec3 HAZE = vec3(0.42, 0.62, 0.92);",     // linear-light haze that distant cloud fades into
+
+    // ---- noise
+    "float hash(vec3 p){",
+    "  p = fract(p * 0.3183099 + 0.1); p *= 17.0;",
+    "  return fract(p.x * p.y * p.z * (p.x + p.y + p.z));",
+    "}",
+    "float noise(vec3 x){",
+    "  vec3 i = floor(x), f = fract(x);",
+    "  f = f * f * (3.0 - 2.0 * f);",
+    "  return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x),",
+    "                 mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),",
+    "             mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x),",
+    "                 mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);",
+    "}",
+    "float fbm3(vec3 p){",
+    "  float a = 0.5, s = 0.0;",
+    "  for (int i = 0; i < 3; i++){ s += a * noise(p); p = p * 2.03 + vec3(11.7, 3.1, 7.3); a *= 0.5; }",
+    "  return s / 0.875;",
+    "}",
+    "float fbm4(vec3 p){",
+    "  float a = 0.5, s = 0.0;",
+    "  for (int i = 0; i < 4; i++){ s += a * noise(p); p = p * 2.03 + vec3(11.7, 3.1, 7.3); a *= 0.5; }",
+    "  return s / 0.9375;",
+    "}",
+    "vec3 h3(vec3 p){",
+    "  p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6)));",
+    "  return fract(sin(p) * 43758.5453);",
+    "}",
+    // distance to the nearest random point: gives round, cell-like bumps
+    "float worley(vec3 x){",
+    "  vec3 i = floor(x), f = fract(x); float d = 4.0;",
+    "  for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) for (int c = -1; c <= 1; c++){",
+    "    vec3 g = vec3(float(a), float(b), float(c));",
+    "    vec3 r = g + h3(i + g) - f; d = min(d, dot(r, r));",
+    "  }",
+    "  return sqrt(d);",
+    "}",
+    "float dome(float d){ return sqrt(max(1.0 - d * d * 1.25, 0.0)); }",
+    "float cb(vec3 x){ return abs(noise(x) * 2.0 - 1.0); }",
+    "float rb(vec3 x){ return pow(cb(x), 0.65); }",
+    "float smin(float a, float b, float k){ float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0); return mix(b, a, h) - k * h * (1.0 - h); }",
+    "float lobe(vec3 r, vec3 c, float rad){ return length(r - c) - rad; }",
+
+    // Round humps with sharp creases between them, at several scales:
+    // big lobes carry medium lobes carry small ones.
+    "float bumps(vec3 p, float detail){",
+    "  float b = rb(p * 0.0055 + 1.3) * 85.0 + rb(p * 0.0135 + 5.1) * 55.0 + rb(p * 0.033 + 3.7) * 30.0;",
+    "  if (detail > 0.0) b += rb(p * 0.042 + 8.9) * 7.0 * detail;",
+    "  return b;",
+    "}",
+
+    "float heroDensity(vec3 p, float detail){",
+    "  vec3 r = p - HC;",
+    "  if (dot(r, r) > 1.2e6) return 0.0;",
+    "  float s = lobe(r, vec3(0.0, 40.0, 0.0), 330.0);",
+    "  s = smin(s, lobe(r, vec3(-270.0, 90.0, 60.0), 250.0), 30.0);",
+    "  s = smin(s, lobe(r, vec3(260.0, 110.0, -40.0), 270.0), 30.0);",
+    "  s = smin(s, lobe(r, vec3(40.0, 320.0, 10.0), 250.0), 26.0);",
+    "  s = smin(s, lobe(r, vec3(-170.0, 360.0, 30.0), 170.0), 22.0);",
+    "  s = smin(s, lobe(r, vec3(210.0, 400.0, 20.0), 150.0), 22.0);",
+    "  s = smin(s, lobe(r, vec3(-20.0, 520.0, 0.0), 190.0), 22.0);",
+    "  s = smin(s, lobe(r, vec3(160.0, 540.0, 40.0), 130.0), 18.0);",
+    "  s = smin(s, lobe(r, vec3(-160.0, 560.0, -30.0), 120.0), 18.0);",
+    "  s = smin(s, lobe(r, vec3(20.0, 620.0, 0.0), 170.0), 18.0);",
+    "  s = smin(s, lobe(r, vec3(-100.0, 700.0, 20.0), 120.0), 16.0);",
+    "  s = smin(s, lobe(r, vec3(110.0, 730.0, -10.0), 110.0), 16.0);",
+    "  s = smin(s, lobe(r, vec3(-10.0, 700.0, 0.0), 160.0), 14.0);",
+    "  s -= bumps(p, detail) - 95.0;",
+    "  s = max(s, (HC.y - 120.0) - p.y);",
+    "  float d = clamp(-s / 16.0, 0.0, 1.0);",
+    // ragged, translucent fringe: erode only the thin outer skin
+    "  if (d > 0.0 && d < 1.0 && detail > 0.0) d = clamp(d - (noise(p * 0.045) - 0.3) * 0.4 * detail * (1.0 - d), 0.0, 1.0);",
+    "  return d;",
+    "}",
+
+    // The sea: stratocumulus patches, puffy cumulus, a few taller heads.
+    "float fieldDensity(vec3 p, float detail){",
+    "  if (p.y < BASE || p.y > FTOP) return 0.0;",
+    "  vec3 w = vec3(time * 0.004, 0.0, 0.0);",
+    "  float cov = fbm3(vec3(p.x * 0.00032, 3.1, p.z * 0.00032) + w);",
+    "  float cm = smoothstep(0.26, 0.64, cov);",
+    "  float typ = smoothstep(0.38, 0.62, noise(vec3(p.x * 0.00055 + 4.0, 1.7, p.z * 0.00055)));",
+    "  float tw = smoothstep(0.58, 0.82, noise(vec3(p.x * 0.0009 + 9.0, 5.3, p.z * 0.0009 - 2.0)));",
+    "  vec3 q = vec3(p.x, p.y * 0.4, p.z) + w * 300.0;",
+    "  float h1 = rb(q * 0.0034), h2 = rb(q * 0.0105 + 5.0), h3 = rb(q * 0.026 + 9.0), h4 = rb(q * 0.058 + 4.0) * detail;",
+    "  float strat = BASE + 120.0 + cm * 80.0 + h2 * 45.0 + h3 * 30.0 + h4 * 14.0;",
+    "  float cumu = BASE + 90.0 + cm * 330.0 + cm * cm * cm * 150.0 + h1 * 120.0 + h2 * 65.0 + h3 * 40.0 + h4 * 16.0;",
+    "  float top = mix(strat, cumu, typ);",
+    "  top += tw * cm * (260.0 + h1 * 300.0);",
+    "  top += (cb(p * 0.006 + 2.0) - 0.4) * 90.0 * smoothstep(BASE + 100.0, BASE + 350.0, p.y);",   // 3D warp: overhangs
+    "  if (detail > 0.0) top += rb(q * 0.03 + 2.0) * 8.0 * detail;",
+    "  float d = clamp((top - p.y) / 16.0, 0.0, 1.0);",
+    "  d *= smoothstep(BASE, BASE + 70.0, p.y);",
+    "  if (d > 0.0) d = clamp(d - (noise(p * 0.0052) - 0.3) * 0.45 * (1.0 - 0.6 * d), 0.0, 1.0);",
+    "  if (d > 0.0 && d < 1.0 && detail > 0.0) d = clamp(d - (noise(p * 0.04) - 0.3) * 0.7 * detail * (1.0 - d), 0.0, 1.0);",
+    "  return d;",
+    "}",
+    // thick, soft, always-present layer far below
+    "float deckDensity(vec3 p, float detail){",
+    "  float h = (p.y - DB) / (DT - DB);",
+    "  if (h < 0.0 || h > 1.0) return 0.0;",
+    "  float prof = smoothstep(0.0, 0.35, h) * smoothstep(1.0, 0.55, h);",
+    "  float n = fbm3(p * vec3(0.0016, 0.0042, 0.0016) + vec3(time * 0.003, 0.0, 17.0));",
+    "  float d = smoothstep(0.18, 0.62, n * 0.9 + prof * 0.55 - 0.12);",
+    "  if (detail > 0.0) d = clamp(d - (noise(p * 0.012) - 0.3) * 0.35 * detail, 0.0, 1.0);",
+    "  return d;",
+    "}",
+    "float density(vec3 p, float detail){ return max(max(fieldDensity(p, detail), heroDensity(p, detail)), deckDensity(p, detail)); }",
+    "float lightDensity(vec3 p, float detail){ return max(max(fieldDensity(p, detail), heroDensity(p, detail)), deckDensity(p, 0.0)); }",
+
+    "float hg(float c, float g){ float g2 = g * g; return (1.0 - g2) / (4.0 * 3.14159 * pow(1.0 + g2 - 2.0 * g * c, 1.5)); }",
+
+    "vec3 skyColor(vec3 d){",
+    "  float y = max(d.y, 0.0);",
+    "  vec3 col = mix(HORIZON, ZENITH, pow(smoothstep(0.0, 0.9, y), 0.62));",
+    "  col = mix(col, HORIZON * 1.1, 0.35 * exp(-y * 14.0));",     // pale band hugging the horizon
+    "  float sd = max(dot(d, sun), 0.0);",
+    "  col += vec3(1.0, 0.86, 0.62) * (pow(sd, 6.0) * 0.20 + pow(sd, 40.0) * 0.5 + pow(sd, 700.0) * 18.0);",
+    "  return col;",
+    "}",
+
+    "float hash12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }",
+    "float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }",
+    "vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }",
+
+    "void main(){",
+    "  vec2 p = vec2(ndc.x * roll.x + ndc.y * roll.y, -ndc.x * roll.y + ndc.y * roll.x);",
+    "  vec3 dir = normalize(fwd + right * p.x * tanHalf.x + up * p.y * tanHalf.y);",
+    "  vec3 sky = skyColor(dir);",
+    "  float cosS = dot(dir, sun);",
+
+    // Where the ray crosses the cloud layers
+    "  float t0 = 0.0, t1 = FAR;",
+    "  if (abs(dir.y) < 1e-4){",
+    "    if (eye.y < DB || eye.y > TOP) t1 = 0.0;",
+    "  } else {",
+    "    float ta = (DB - eye.y) / dir.y, tb = (TOP - eye.y) / dir.y;",
+    "    t0 = max(0.0, min(ta, tb)); t1 = min(FAR, max(ta, tb));",
+    "  }",
+
+    "  vec3 acc = vec3(0.0); float T = 1.0;",
+    "  if (t1 > t0){",
+    // dual lobe phase, with a strong forward lobe for the silver lining
+    "    float g0 = 0.6;",
+    "    vec3 sunCol = vec3(1.0, 0.92, 0.76) * 30.0;",
+    "    float t = t0;",
+    "    for (int i = 0; i < 170; i++){",
+    "      if (t > t1 || T < 0.02) break;",
+    "      float dt = 2.8 + t * 0.011;",
+    "      float jit = hash12(gl_FragCoord.xy + float(i) * vec2(17.3, 41.7));",
+    "      float tj = t + (0.05 + 0.9 * jit) * dt;",
+    "      vec3 pos = eye + dir * tj;",
+    "      float lod = 1.0 - smoothstep(900.0, 2400.0, tj);",
+    "      float d = density(pos, lod);",
+    "      d *= smoothstep(6.0, 50.0, tj);",
+    "      if (d > 0.01){",
+    "        float dl = lod;",
+    "        float od = lightDensity(pos + sun * 5.0, dl) * 44.0",
+    "                 + lightDensity(pos + sun * 16.0, dl) * 54.0",
+    "                 + lightDensity(pos + sun * 50.0, 0.0) * 50.0",
+    "                 + lightDensity(pos + sun * 140.0, 0.0) * 100.0",
+    "                 + lightDensity(pos + sun * 330.0, 0.0) * 230.0;",
+    "        od *= LSIG;",
+    "        float sunL = 0.0, a = 1.0, b = 1.0, c = 1.0;",
+    "        for (int k = 0; k < 3; k++){",
+    "          float ph = mix(mix(hg(cosS, 0.65 * c), hg(cosS, -0.3 * c), 0.22), 0.0796, 0.4);",
+    "          sunL += a * ph * exp(-od * b);",
+    "          a *= 0.24; b *= 0.5; c *= 0.5;",
+    "        }",
+    "        float uo = lightDensity(pos + vec3(0.0, 25.0, 0.0), dl);",
+    "        float au = (uo * 25.0 + lightDensity(pos + vec3(0.0, 170.0, 0.0), 0.0) * 220.0) * 0.024;",
+    "        float skyVis = exp(-au);",
+    "        float hh = clamp((pos.y - DB) / (FTOP - DB), 0.0, 1.0);",
+    "        vec3 skyAmb = mix(vec3(0.05, 0.10, 0.30), vec3(0.16, 0.30, 0.68), smoothstep(0.0, 1.0, hh));",
+    // light bounced up from the bright cloud sea below
+    "        float sea = smoothstep(900.0, 250.0, pos.y);",
+    "        vec3 bounce = mix(vec3(0.10, 0.14, 0.24), vec3(0.50, 0.54, 0.62), sea * 0.8 + 0.2);",
+    "        vec3 amb = mix(bounce, skyAmb, skyVis);",
+    "        float powder = 1.0 - exp(-d * 2.2);",
+    "        vec3 lum = amb * 0.65 * (0.5 + 0.5 * powder) + sunCol * sunL * (0.5 + 0.5 * powder);",
+    "        float fog = 1.0 - exp(-tj * 0.00017);",
+    "        lum = mix(lum, HAZE * 1.15, fog);",
+    "        float aa = 1.0 - exp(-d * SIGMA * dt);",
+    "        acc += T * aa * lum;",
+    "        T *= 1.0 - aa;",
+    "        t += dt * 0.5;",
+    "      } else {",
+    "        t += dt * 2.0;",
+    "      }",
+    "    }",
+    "  }",
+    // sky seen through what's left, with a little haze toward the sun
+    "  vec3 col = pow(aces(acc * 0.78), vec3(1.0 / 2.2)) + T * sky;",
+    "  col += vec3(1.0, 0.84, 0.6) * pow(max(cosS, 0.0), 10.0) * 0.06;",
+    "  gl_FragColor = vec4(col, 1.0);",
+    "}"
+  ].join("\n");
+
+  // ---------------------------------------------------------------- pass 2
+  // Edge-aware smoothing of the march noise, upscale, vignette, film grain.
+  var FS2 = [
+    "#ifdef GL_FRAGMENT_PRECISION_HIGH",
+    "precision highp float;",
+    "#else",
+    "precision mediump float;",
+    "#endif",
+    "varying vec2 ndc;",
+    "uniform sampler2D tex;",
+    "uniform vec2 texel;",
+    "float luma(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }",
+    "vec3 tap(vec2 uv, vec2 o, float lc, inout float ws){",
+    "  vec3 c = texture2D(tex, uv + o * texel).rgb;",
+    "  float dl = (luma(c) - lc) * 3.2; float w = exp(-dl * dl);",
+    "  ws += w; return c * w;",
+    "}",
+    "void main(){",
+    "  vec2 uv = ndc * 0.5 + 0.5;",
+    "  float ang = 6.2831 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));",
+    "  mat2 R = mat2(cos(ang), sin(ang), -sin(ang), cos(ang));",
+    "  vec3 c0 = texture2D(tex, uv).rgb;",
+    "  float lc = luma(c0);",
+    "  float ws = 1.0; vec3 s = c0;",
+    "  s += tap(uv, R * vec2( 1.0,  0.0), lc, ws);",
+    "  s += tap(uv, R * vec2(-1.0,  0.0), lc, ws);",
+    "  s += tap(uv, R * vec2( 0.0,  1.0), lc, ws);",
+    "  s += tap(uv, R * vec2( 0.0, -1.0), lc, ws);",
+    "  s += tap(uv, R * vec2( 1.9,  1.1), lc, ws);",
+    "  s += tap(uv, R * vec2(-1.9, -1.1), lc, ws);",
+    "  s += tap(uv, R * vec2(-1.1,  1.9), lc, ws);",
+    "  s += tap(uv, R * vec2( 1.1, -1.9), lc, ws);",
+    "  s += tap(uv, R * vec2( 3.0,  0.4), lc, ws);",
+    "  s += tap(uv, R * vec2(-3.0, -0.4), lc, ws);",
+    "  s += tap(uv, R * vec2(-0.4,  3.0), lc, ws);",
+    "  s += tap(uv, R * vec2( 0.4, -3.0), lc, ws);",
+    "  vec3 col = s / ws;",
+    "  col = mix(col, col * col * (3.0 - 2.0 * col), 0.2);",    // a touch more contrast
+    "  vec2 q = uv - 0.5;",
+    "  col *= 1.0 - 0.24 * smoothstep(0.25, 0.85, dot(q, q) * 2.2);",
+    "  float g = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));",
+    "  col += (g - 0.5) * (1.0 / 255.0);",
+    "  gl_FragColor = vec4(col, 1.0);",
+    "}"
+  ].join("\n");
+
+  function shader(type, src) {
+    var s = gl.createShader(type);
+    gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+      document.body.style.background = "linear-gradient(#0f4aa3, #94c0ea)";
+      throw gl.getShaderInfoLog(s);
     }
-    g.globalCompositeOperation = "source-atop";
-    var shade = g.createLinearGradient(0, S * 0.3, 0, S * 0.75);
-    shade.addColorStop(0, "rgba(255,255,255,0)");
-    shade.addColorStop(1, "rgba(150,172,200,0.55)");
-    g.fillStyle = shade;
-    g.fillRect(0, 0, S, S);
-    return c;
+    return s;
   }
-
-  var tex = gl.createTexture();
-  gl.bindTexture(gl.TEXTURE_2D, tex);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, paintCloud());
-  gl.generateMipmap(gl.TEXTURE_2D);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-
-  // ---------- the cloud bank ----------
-  // One quad per cloud, baked into a single buffer. They're laid down in
-  // order of z, far to near, so drawing them in buffer order paints back to
-  // front and the transparency comes out right without any sorting.
-  var verts = new Float32Array(COUNT * 4 * 5);
-  var index = new Uint16Array(COUNT * 6);
-  var CORNERS = [[-1, -1, 0, 1], [1, -1, 1, 1], [1, 1, 1, 0], [-1, 1, 0, 0]];
-  for (var i = 0, v = 0; i < COUNT; i++) {
-    var cx = rand() * 1000 - 500;
-    var cy = -rand() * rand() * 200 - 15;
-    var spin = rand() * Math.PI, cos = Math.cos(spin), sin = Math.sin(spin);
-    var half = 32 * (rand() * rand() * 1.5 + 0.5);
-    for (var k = 0; k < 4; k++) {
-      var px = CORNERS[k][0] * half, py = CORNERS[k][1] * half;
-      verts[v++] = cx + px * cos - py * sin;
-      verts[v++] = cy + px * sin + py * cos;
-      verts[v++] = i;
-      verts[v++] = CORNERS[k][2];
-      verts[v++] = CORNERS[k][3];
-    }
-    var q = i * 4, n = i * 6;
-    index[n] = q; index[n + 1] = q + 1; index[n + 2] = q + 2;
-    index[n + 3] = q; index[n + 4] = q + 2; index[n + 5] = q + 3;
-  }
-  var cloudBuf = gl.createBuffer();
-  gl.bindBuffer(gl.ARRAY_BUFFER, cloudBuf);
-  gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
-  var indexBuf = gl.createBuffer();
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuf);
-  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW);
-
-  var skyBuf = gl.createBuffer();
-  gl.bindBuffer(gl.ARRAY_BUFFER, skyBuf);
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-
-  // ---------- shaders ----------
-  function program(vs, fs) {
-    function shader(type, src) {
-      var s = gl.createShader(type);
-      gl.shaderSource(s, src); gl.compileShader(s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(s);
-      return s;
-    }
+  function program(fs) {
     var p = gl.createProgram();
-    gl.attachShader(p, shader(gl.VERTEX_SHADER, vs));
+    gl.attachShader(p, shader(gl.VERTEX_SHADER, VS));
     gl.attachShader(p, shader(gl.FRAGMENT_SHADER, fs));
+    gl.bindAttribLocation(p, 0, "pos");
     gl.linkProgram(p);
     return p;
   }
+  var prog = program(FS), prog2 = program(FS2);
 
-  // Sky: top colour fading into the fog colour by the middle of the screen,
-  // so the far clouds melt into the horizon
-  var skyProg = program(
-    "attribute vec2 pos; varying float h;" +
-    "void main(){ h = pos.y * 0.5 + 0.5; gl_Position = vec4(pos, 0.0, 1.0); }",
-    "precision mediump float; varying float h; uniform vec3 top, fog;" +
-    "void main(){ gl_FragColor = vec4(mix(fog, top, smoothstep(0.5, 1.0, h)), 1.0); }"
-  );
+  var buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
 
-  // Clouds: every cloud faces the camera (it never turns), so the view is
-  // just an offset. Distance comes back out of gl_FragCoord for the fog,
-  // and clouds right on top of the camera fade out instead of filling the
-  // window as it passes through them.
-  var cloudProg = program(
-    "attribute vec3 pos; attribute vec2 uv; uniform mat4 proj; uniform vec3 eye;" +
-    "varying vec2 vUv;" +
-    "void main(){ vUv = uv; gl_Position = proj * vec4(pos - eye, 1.0); }",
-    "precision mediump float; varying vec2 vUv; uniform sampler2D tex;" +
-    "uniform vec3 fog; uniform vec2 fogRange;" +
-    "void main(){" +
-    "  float depth = gl_FragCoord.z / gl_FragCoord.w;" +
-    "  vec4 c = texture2D(tex, vUv);" +
-    "  c.a *= smoothstep(0.0, 120.0, depth);" +
-    "  gl_FragColor = vec4(mix(c.rgb, fog, smoothstep(fogRange.x, fogRange.y, depth)), c.a);" +
-    "}"
-  );
+  function U(p, n) { return gl.getUniformLocation(p, n); }
+  var uEye = U(prog, "eye"), uFwd = U(prog, "fwd"), uRight = U(prog, "right"), uUp = U(prog, "up"),
+      uRoll = U(prog, "roll"), uTime = U(prog, "time"), uTan = U(prog, "tanHalf"), uSun = U(prog, "sun");
+  var uTex = U(prog2, "tex"), uTexel = U(prog2, "texel");
 
-  var skyPos = gl.getAttribLocation(skyProg, "pos");
-  var cPos = gl.getAttribLocation(cloudProg, "pos");
-  var cUv = gl.getAttribLocation(cloudProg, "uv");
-  var uProj = gl.getUniformLocation(cloudProg, "proj");
-  var uEye = gl.getUniformLocation(cloudProg, "eye");
+  var sunDir = (function(){ var v = [-0.8, 0.46, 0.2], l = Math.hypot(v[0], v[1], v[2]);
+    return [v[0] / l, v[1] / l, v[2] / l]; })();
+  gl.useProgram(prog);
+  gl.uniform3fv(uSun, sunDir);
 
-  gl.useProgram(skyProg);
-  gl.uniform3fv(gl.getUniformLocation(skyProg, "top"), SKY_TOP);
-  gl.uniform3fv(gl.getUniformLocation(skyProg, "fog"), FOG);
-  gl.useProgram(cloudProg);
-  gl.uniform3fv(gl.getUniformLocation(cloudProg, "fog"), FOG);
-  gl.uniform2f(gl.getUniformLocation(cloudProg, "fogRange"), FOG_NEAR, FOG_FAR);
-  gl.uniform1i(gl.getUniformLocation(cloudProg, "tex"), 0);
-
-  gl.disable(gl.DEPTH_TEST);
-  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-
-  // ---------- size ----------
-  var W = 1, H = 1;
-  function perspective(fovDeg, aspect, near, far) {
-    var f = 1 / Math.tan(fovDeg * Math.PI / 360), nf = 1 / (near - far);
-    return new Float32Array([
-      f / aspect, 0, 0, 0,
-      0, f, 0, 0,
-      0, 0, (far + near) * nf, -1,
-      0, 0, 2 * far * near * nf, 0
-    ]);
+  // ---------- size / render target ----------
+  var W = 1, H = 1, tanY = Math.tan(FOV * Math.PI / 360);
+  var res = RES_START, resCeil = RES_MAX;
+  var rw = 2, rh = 2;
+  var tex = gl.createTexture(), fbo = gl.createFramebuffer();
+  function setTarget() {
+    rw = Math.max(2, Math.round(W * res)); rh = Math.max(2, Math.round(H * res));
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, rw, rh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
   function resize() {
-    var dpr = Math.min(window.devicePixelRatio || 1, 2);
     W = window.innerWidth; H = window.innerHeight;
-    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-    gl.viewport(0, 0, canvas.width, canvas.height);
-    gl.useProgram(cloudProg);
-    gl.uniformMatrix4fv(uProj, false, perspective(30, W / H, 1, 3000));
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(2, Math.round(W * dpr));
+    canvas.height = Math.max(2, Math.round(H * dpr));
+    setTarget();
+    gl.useProgram(prog);
+    gl.uniform2f(uTan, tanY * W / H, tanY);
   }
   resize();
   window.addEventListener("resize", resize);
 
   // ---------- steering ----------
-  var aimX = 0, aimY = 0, eyeX = 0, eyeY = 0;
-  function aim(x, y) {
-    aimX = (x - W / 2) * 0.25;
-    aimY = (y - H / 2) * 0.15;
+  // The pointer, -1..1 from the middle of the window. With no pointer the
+  // plane drifts on a lazy S-curve of its own.
+  var px = 0, py = 0, active = false;
+  function point(e) {
+    px = Math.max(-1, Math.min(1, (e.clientX / W) * 2 - 1));
+    py = Math.max(-1, Math.min(1, (e.clientY / H) * 2 - 1));
+    active = true;
   }
-  window.addEventListener("pointermove", function(e) { aim(e.clientX, e.clientY); });
-  window.addEventListener("pointerdown", function(e) { aim(e.clientX, e.clientY); });
+  window.addEventListener("pointermove", point);
+  window.addEventListener("pointerdown", point);
+  document.addEventListener("pointerleave", function() { active = false; });
+  window.addEventListener("blur", function() { active = false; });
+
+  // A little dead zone in the middle, and a curve so the centre is gentle
+  function shape(v) {
+    var a = Math.max(0, Math.abs(v) - 0.05) / 0.95;
+    return (v < 0 ? -1 : 1) * a * (0.45 + 0.55 * a);
+  }
+
+  // ---------- adaptive resolution ----------
+  // Average the frame time over a short window; if it's well over budget,
+  // drop the raymarch resolution; if there's lots of headroom for a while,
+  // raise it, but never back past a level that has already been too slow.
+  var accT = 0, accN = 0, calm = 0, lastChange = 0, prevRes = res;
+  function adapt(ms, now) {
+    if (ms > 250) return;                          // tab was hidden / stalled: ignore
+    accT += ms; accN++;
+    if (accN < 24) return;
+    var avg = accT / accN; accT = 0; accN = 0;
+    if (now - lastChange < 1500) return;
+    if (avg > 21) {                                // under ~48fps: back off
+      if (res > prevRes + 0.001) resCeil = Math.max(RES_MIN, prevRes);   // the last raise didn't hold
+      var f = avg > 40 ? 0.7 : 0.88;
+      res = Math.max(RES_MIN, res * f); calm = 0; lastChange = now; setTarget();
+    } else if (avg < 18.5) {
+      if (false && ++calm >= 4 && res < resCeil - 0.01) {   // a few good windows in a row: try a bit more
+        prevRes = res; res = Math.min(resCeil, res * 1.1); calm = 0; lastChange = now; setTarget();
+      }
+    } else calm = 0;
+  }
 
   // ---------- fly ----------
-  // Only time spent on screen counts, so coming back to the tab carries on
-  // from where it was instead of lurching forward
-  var travelled = 0, last = 0;
+  var yaw = 0.4, pitch = -0.08, yawRate = 0;
+  var ex = 5156, ey = 740, ez = 4632;
+  var clock = 0, last = 0;
+
   function frame(now) {
-    if (last) travelled += Math.min(now - last, 100) * SPEED;
+    var ms = last ? now - last : 0;
+    var dt = last ? Math.min(ms / 1000, 0.1) : 0;
     last = now;
+    clock += dt;
+    if (ms) adapt(ms, now);
 
-    eyeX += (aimX - eyeX) * 0.01;
-    eyeY += (-aimY - eyeY) * 0.01;
-    var eyeZ = COUNT - travelled % COUNT;
+    var ix = active ? shape(px) : 0.2 * Math.sin(clock * 0.11);
+    var iy = active ? shape(py) : 0.1 * Math.sin(clock * 0.07 + 1.3);
+    yawRate += (ix * MAX_TURN - yawRate) * (1 - Math.exp(-dt / 1.3));
+    pitch += (-iy * MAX_PITCH - pitch) * (1 - Math.exp(-dt / 1.1));
+    yaw += yawRate * dt;
+    // gentle sway so the shot never sits perfectly dead still
+    var roll = yawRate * 0.8 + 0.0;
+    var ps = pitch + 0.0;
 
-    gl.disable(gl.BLEND);
-    gl.useProgram(skyProg);
-    gl.bindBuffer(gl.ARRAY_BUFFER, skyBuf);
-    gl.enableVertexAttribArray(skyPos);
-    gl.vertexAttribPointer(skyPos, 2, gl.FLOAT, false, 0, 0);
+    var sy = Math.sin(yaw), cy = Math.cos(yaw), sp = Math.sin(ps), cp = Math.cos(ps);
+    var Fx = sy * cp, Fy = sp, Fz = -cy * cp;
+    var Rx = cy, Rz = sy;
+    var Ux = -sy * sp, Uy = cp, Uz = cy * sp;
+
+    var fp = Math.sin(pitch), fcp = Math.cos(pitch);
+    ex += sy * fcp * SPEED * dt;
+    ez += -cy * fcp * SPEED * dt;
+    ey = Math.max(FLOOR, Math.min(CEILING, ey + fp * SPEED * dt));
+
+    // pass 1: the raymarch, into the small texture
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.viewport(0, 0, rw, rh);
+    gl.useProgram(prog);
+    gl.uniform3f(uEye, ex, ey, ez);
+    gl.uniform3f(uFwd, Fx, Fy, Fz);
+    gl.uniform3f(uRight, Rx, 0, Rz);
+    gl.uniform3f(uUp, Ux, Uy, Uz);
+    gl.uniform2f(uRoll, Math.cos(roll), Math.sin(roll));
+    gl.uniform1f(uTime, clock % 1000);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    gl.disableVertexAttribArray(skyPos);
 
-    gl.enable(gl.BLEND);
-    gl.useProgram(cloudProg);
-    gl.bindBuffer(gl.ARRAY_BUFFER, cloudBuf);
-    gl.enableVertexAttribArray(cPos);
-    gl.enableVertexAttribArray(cUv);
-    gl.vertexAttribPointer(cPos, 3, gl.FLOAT, false, 20, 0);
-    gl.vertexAttribPointer(cUv, 2, gl.FLOAT, false, 20, 12);
-    // The strip ahead (one strip further on) first, then the one we're in
-    gl.uniform3f(uEye, eyeX, eyeY, eyeZ + COUNT);
-    gl.drawElements(gl.TRIANGLES, COUNT * 6, gl.UNSIGNED_SHORT, 0);
-    gl.uniform3f(uEye, eyeX, eyeY, eyeZ);
-    gl.drawElements(gl.TRIANGLES, COUNT * 6, gl.UNSIGNED_SHORT, 0);
-    gl.disableVertexAttribArray(cPos);
-    gl.disableVertexAttribArray(cUv);
+    // pass 2: smooth, upscale, grade
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.useProgram(prog2);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.uniform1i(uTex, 0);
+    gl.uniform2f(uTexel, 1 / rw, 1 / rh);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     requestAnimationFrame(frame);
   }
+  // Only time spent on screen counts, so coming back to the tab carries on
+  // from where it was instead of lurching forward
   document.addEventListener("visibilitychange", function() { last = 0; });
   requestAnimationFrame(frame);
 })();
