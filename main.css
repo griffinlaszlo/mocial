@@ -3822,3 +3822,681 @@ body.dark-mode .cam-set-inner {
         animation: none;
     }
 }
+
+/* ===== howl terminal =========================================================
+   howl.exe (howl-terminal.js): a green-screen hacker-typer. Mashing keys
+   "writes code", the first key starts Howl's instrumental and each Enter
+   brings in the next stem. Icon in the right: 152px column, under drestem. */
+#howlterm-icon-group {
+    top: 513px;
+    right: 152px;
+}
+#howlterm-icon {
+    -webkit-user-drag: none;
+    user-drag: none;
+    user-select: none;
+    position: absolute;
+    top: 0;
+    right: 28px;
+    width: 44px;
+    height: auto;
+    image-rendering: pixelated;
+}
+#howlterm-icon-label {
+    position: absolute;
+    top: 48px;
+    right: 0;
+    width: 100px;
+    text-align: center;
+    font-family: 'W95FA', sans-serif;
+    font-size: 13px;
+    line-height: 1.2;
+}
+#howlterm-icon-label a {
+    color: #fff;
+    text-decoration: none;
+}
+
+#howlterm-window {
+    display: none;
+    width: 560px;
+    max-width: calc(100vw - 16px);
+    left: 18vw;
+    top: 6vw;
+    text-align: left;
+}
+.howlterm-inner {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    padding: 4px;
+    background: #c0c0c0;
+    cursor: text;
+}
+.howlterm-screen {
+    position: relative;
+    height: 320px;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 8px 10px;
+    background: #040a05;
+    border: 2px solid;
+    border-color: #808080 #fff #fff #808080;
+    box-shadow: inset 1px 1px 0 #000;
+    color: #39ff6a;
+    font-family: "Lucida Console", "Courier New", monospace;
+    font-size: 13px;
+    line-height: 1.35;
+    text-shadow: 0 0 4px rgba(57, 255, 106, 0.55);
+    white-space: pre-wrap;
+    word-break: break-all;
+    scrollbar-color: #1f7a35 #040a05;
+    /* faint CRT scanlines */
+    background-image: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.28) 0 1px, transparent 1px 3px);
+}
+.howlterm-line {
+    min-height: 1.35em;
+}
+.howlterm-banner {
+    color: #b6ffc8;
+    font-weight: bold;
+}
+.howlterm-dim {
+    color: #1fa648;
+    text-shadow: none;
+}
+.howlterm-echo,
+.howlterm-prompt {
+    color: #b6ffc8;
+}
+.howlterm-sys {
+    color: #ffb000;
+    text-shadow: 0 0 4px rgba(255, 176, 0, 0.5);
+}
+.howlterm-ok {
+    color: #040a05;
+    background: #39ff6a;
+    text-shadow: none;
+}
+.howlterm-err {
+    color: #ff5a4a;
+    text-shadow: 0 0 4px rgba(255, 90, 74, 0.5);
+}
+.howlterm-art {
+    color: #ffd76a;
+    text-shadow: 0 0 4px rgba(255, 215, 106, 0.45);
+}
+/* The cursor: a solid block that blinks while the terminal has the keys, an
+   empty box when it doesn't */
+.howlterm-cursor {
+    display: inline-block;
+    width: 0.6em;
+    height: 1.1em;
+    vertical-align: text-bottom;
+    box-shadow: inset 0 0 0 1px #39ff6a;
+}
+.howlterm-inner.is-focused .howlterm-cursor {
+    background: #39ff6a;
+    box-shadow: 0 0 6px rgba(57, 255, 106, 0.7);
+    animation: howlterm-blink 1s steps(1) infinite;
+}
+@keyframes howlterm-blink {
+    50% { opacity: 0; }
+}
+/* The status line, DOS style: inverse green along the bottom */
+.howlterm-status {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-top: 4px;
+    padding: 2px 6px;
+    background: #0d2a14;
+    border: 1px solid #000;
+    color: #39ff6a;
+    font-family: "Lucida Console", "Courier New", monospace;
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+}
+.howlterm-status-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.howlterm-status-right {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    flex: none;
+}
+.howlterm-led {
+    padding: 0 3px;
+    border: 1px solid #1f7a35;
+    color: #1f7a35;
+    font-size: 10px;
+    line-height: 13px;
+}
+.howlterm-led.on {
+    background: #39ff6a;
+    border-color: #39ff6a;
+    color: #040a05;
+    box-shadow: 0 0 5px rgba(57, 255, 106, 0.7);
+}
+.howlterm-clock {
+    margin-left: 4px;
+    min-width: 5ch;
+    text-align: right;
+}
+/* Off-screen but focusable: 16px so phones don't zoom in on it */
+.howlterm-input {
+    position: absolute;
+    left: 4px;
+    bottom: 4px;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    border: 0;
+    opacity: 0;
+    resize: none;
+    font-size: 16px;
+    pointer-events: none;
+}
+/* The CRT: the screen, with the party stage laid over it */
+.howlterm-crt {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+/* Maximised: the screen takes the extra height */
+.popup-window.resize .howlterm-crt {
+    flex: 1;
+}
+.popup-window.resize .howlterm-screen {
+    flex: 1;
+    height: auto;
+}
+
+/* Build results in the log */
+.howlterm-win {
+    width: fit-content;
+    margin: 2px 0;
+    padding: 1px 8px;
+    background: #39ff6a;
+    color: #040a05;
+    font-size: 16px;
+    font-weight: bold;
+    text-shadow: none;
+    box-shadow: 0 0 12px rgba(57, 255, 106, 0.6);
+}
+.howlterm-fail {
+    width: fit-content;
+    margin: 2px 0;
+    padding: 1px 8px;
+    background: #c0241a;
+    color: #fff;
+    font-weight: bold;
+    text-shadow: none;
+}
+
+/* The build panel: what's compiling, the bar, and the beats left */
+.howlterm-build {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-areas: "title count" "bar count" "dots dots";
+    column-gap: 10px;
+    margin-top: 4px;
+    padding: 6px 10px 7px;
+    background: #040a05;
+    border: 2px solid;
+    border-color: #808080 #fff #fff #808080;
+    color: #39ff6a;
+    font-family: "Lucida Console", "Courier New", monospace;
+    text-shadow: 0 0 4px rgba(57, 255, 106, 0.55);
+    --howl-hot: #39ff6a;
+}
+.howlterm-build-title {
+    grid-area: title;
+    overflow: hidden;
+    color: #b6ffc8;
+    font-size: 11px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.howlterm-build-bar {
+    grid-area: bar;
+    overflow: hidden;
+    color: var(--howl-hot);
+    font-size: 15px;
+    font-weight: bold;
+    line-height: 1.35;
+    white-space: pre;
+}
+.howlterm-build-count {
+    grid-area: count;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 58px;
+    padding-left: 10px;
+    border-left: 1px solid #1f7a35;
+    color: var(--howl-hot);
+}
+.howlterm-build-count b {
+    font-size: 30px;
+    line-height: 1;
+}
+.howlterm-build-count span {
+    color: #1fa648;
+    font-size: 9px;
+    letter-spacing: 2px;
+}
+.howlterm-build-dots {
+    grid-area: dots;
+    display: flex;
+    gap: 3px;
+    margin-top: 5px;
+}
+.howlterm-build-dots i {
+    flex: 1;
+    height: 5px;
+    background: #0f2a12;
+}
+.howlterm-build-dots i.on {
+    background: var(--howl-hot);
+    box-shadow: 0 0 4px var(--howl-hot);
+}
+.howlterm-build.is-idle,
+.howlterm-build.is-waiting {
+    --howl-hot: #1fa648;
+}
+.howlterm-build.is-warn {
+    --howl-hot: #ffb000;
+}
+.howlterm-build.is-danger {
+    --howl-hot: #ff4a3a;
+    animation: howlterm-danger 0.3s steps(1) infinite;
+}
+@keyframes howlterm-danger {
+    50% { background: #2a0604; }
+}
+.howlterm-build.is-done {
+    --howl-hot: #ffd84a;
+}
+/* Bar full: it's waiting on Enter */
+.howlterm-build.is-full .howlterm-build-bar {
+    width: fit-content;
+    background: #39ff6a;
+    color: #040a05;
+    text-shadow: none;
+    animation: howlterm-blink 0.5s steps(1) infinite;
+}
+/* The beats left: a kick on every beat */
+.howlterm-build.is-beat-a .howlterm-build-count b {
+    animation: howlterm-kick-a var(--howl-beat) ease-out;
+}
+.howlterm-build.is-beat-b .howlterm-build-count b {
+    animation: howlterm-kick-b var(--howl-beat) ease-out;
+}
+@keyframes howlterm-kick-a {
+    0% { transform: scale(1.35); }
+    100% { transform: scale(1); }
+}
+@keyframes howlterm-kick-b {
+    0% { transform: scale(1.35); }
+    100% { transform: scale(1); }
+}
+
+/* BUILD SUCCESSFUL: the screen inverts for a moment */
+.howlterm-crt.howlterm-win-flash .howlterm-screen {
+    animation: howlterm-invert 0.7s linear;
+}
+@keyframes howlterm-invert {
+    0%, 25% { filter: invert(1); }
+    26%, 40% { filter: none; }
+    41%, 60% { filter: invert(1); }
+    61%, 100% { filter: none; }
+}
+/* BUILD FAILED: a shake and a red flash */
+#howlterm-window.howlterm-shake {
+    animation: howlterm-shake 0.4s;
+}
+#howlterm-window.howlterm-shake .howlterm-screen {
+    animation: howlterm-red 0.5s ease-out;
+}
+@keyframes howlterm-shake {
+    20% { translate: -6px 2px; }
+    40% { translate: 6px -2px; }
+    60% { translate: -4px 0; }
+    80% { translate: 3px 1px; }
+}
+@keyframes howlterm-red {
+    0% { background-color: #8a0f08; }
+    100% { background-color: #040a05; }
+}
+
+/* ----- The party: a monkey dancing on the beat once all 3 builds ship -----
+   --howl-beat (one beat) and --howl-delay (where in the 2-bar cycle the song
+   is) are set on the window by howl-terminal.js. */
+.howlterm-stage {
+    display: none;
+    position: absolute;
+    inset: 2px;
+    overflow: hidden;
+    pointer-events: none;
+}
+.howlterm-party .howlterm-stage {
+    display: block;
+}
+.howlterm-party .howlterm-screen {
+    animation: howlterm-glow var(--howl-beat) var(--howl-delay) ease-out infinite;
+}
+@keyframes howlterm-glow {
+    0% { box-shadow: inset 0 0 46px rgba(57, 255, 106, 0.45); }
+    100% { box-shadow: inset 0 0 0 rgba(57, 255, 106, 0); }
+}
+.howlterm-shipped {
+    position: absolute;
+    top: 8px;
+    right: 14px;
+    padding: 2px 8px;
+    background: #ffb000;
+    color: #040a05;
+    font: bold 13px "Lucida Console", "Courier New", monospace;
+    animation: howlterm-blink calc(var(--howl-beat) * 2) var(--howl-delay) steps(1) infinite;
+}
+.howlterm-rain i {
+    position: absolute;
+    top: -24px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    box-shadow: inset 5px -4px 0 0 #ffd84a;
+    animation: howlterm-fall 3s linear infinite;
+}
+@keyframes howlterm-fall {
+    to { top: 105%; rotate: 540deg; }
+}
+
+.howlterm-monkey {
+    position: absolute;
+    right: 18px;
+    bottom: 6px;
+    width: 120px;
+    height: 150px;
+    transform-origin: 50% 70%;
+}
+.howlterm-monkey * {
+    position: absolute;
+    box-sizing: border-box;
+}
+.hm-sway,
+.hm-dancer {
+    inset: 0;
+    transform-origin: 50% 100%;
+}
+.hm-head {
+    left: 22px;
+    top: 2px;
+    width: 76px;
+    height: 60px;
+    transform-origin: 50% 95%;
+}
+.hm-ear {
+    top: 17px;
+    width: 26px;
+    height: 26px;
+    border: 6px solid #8a4b1f;
+    border-radius: 50%;
+    background: #f0c890;
+    box-shadow: 0 0 0 2px #2a1205;
+}
+.hm-ear-l { left: 0; }
+.hm-ear-r { right: 0; }
+.hm-skull {
+    left: 10px;
+    top: 0;
+    width: 56px;
+    height: 56px;
+    border: 2px solid #2a1205;
+    border-radius: 50% 50% 45% 45%;
+    background: #8a4b1f;
+}
+.hm-face {
+    left: 6px;
+    top: 14px;
+    width: 40px;
+    height: 36px;
+    border-radius: 48% 48% 50% 50% / 40% 40% 60% 60%;
+    background: #f0c890;
+}
+.hm-eye {
+    top: 8px;
+    width: 6px;
+    height: 9px;
+    border-radius: 3px;
+    background: #000;
+}
+.hm-eye-l { left: 9px; }
+.hm-eye-r { right: 9px; }
+.hm-mouth {
+    left: 14px;
+    bottom: 5px;
+    width: 12px;
+    height: 8px;
+    border-radius: 50%;
+    background: #3a0a0a;
+}
+.hm-body {
+    left: 36px;
+    top: 56px;
+    width: 48px;
+    height: 52px;
+    border: 2px solid #2a1205;
+    border-radius: 46% 46% 40% 40%;
+    background: #8a4b1f;
+}
+.hm-belly {
+    left: 8px;
+    top: 10px;
+    width: 28px;
+    height: 32px;
+    border-radius: 50%;
+    background: #f0c890;
+}
+.hm-arm {
+    top: 62px;
+    width: 13px;
+    height: 46px;
+    border: 2px solid #2a1205;
+    border-radius: 7px;
+    background: #8a4b1f;
+    transform-origin: 50% 6px;
+}
+.hm-arm-l { left: 30px; rotate: 22deg; }
+.hm-arm-r { left: 77px; rotate: -22deg; }
+.hm-arm i {
+    left: -3px;
+    bottom: -8px;
+    width: 16px;
+    height: 13px;
+    border: 2px solid #2a1205;
+    border-radius: 50%;
+    background: #f0c890;
+}
+.hm-leg {
+    top: 100px;
+    width: 14px;
+    height: 36px;
+    border: 2px solid #2a1205;
+    border-radius: 6px;
+    background: #8a4b1f;
+}
+.hm-leg::after {
+    content: "";
+    position: absolute;
+    bottom: -6px;
+    left: -6px;
+    width: 22px;
+    height: 10px;
+    border: 2px solid #2a1205;
+    border-radius: 50%;
+    background: #f0c890;
+}
+.hm-leg-l { left: 42px; }
+.hm-leg-r { left: 64px; }
+.hm-tail {
+    left: 72px;
+    top: 82px;
+    width: 40px;
+    height: 40px;
+    border: 6px solid;
+    border-color: transparent #8a4b1f #8a4b1f transparent;
+    border-radius: 50%;
+    rotate: -30deg;
+}
+
+/* The moves: bob on every beat, arms up in turn, a step, a head tilt, a howl,
+   and the whole body leaning the other way every bar */
+.howlterm-dancing .hm-dancer {
+    animation: hm-bob var(--howl-beat) var(--howl-delay) infinite;
+}
+.howlterm-dancing .hm-sway {
+    animation: hm-sway calc(var(--howl-beat) * 8) var(--howl-delay) ease-in-out infinite;
+}
+.howlterm-dancing .hm-head {
+    animation: hm-tilt calc(var(--howl-beat) * 2) var(--howl-delay) ease-in-out infinite;
+}
+.howlterm-dancing .hm-mouth {
+    animation: hm-howl calc(var(--howl-beat) * 2) var(--howl-delay) ease-in-out infinite;
+}
+.howlterm-dancing .hm-arm-l {
+    animation: hm-arm-l calc(var(--howl-beat) * 2) var(--howl-delay) ease-in-out infinite;
+}
+.howlterm-dancing .hm-arm-r {
+    animation: hm-arm-r calc(var(--howl-beat) * 2) calc(var(--howl-delay) - var(--howl-beat)) ease-in-out infinite;
+}
+.howlterm-dancing .hm-leg-l {
+    animation: hm-step calc(var(--howl-beat) * 2) var(--howl-delay) infinite;
+}
+.howlterm-dancing .hm-leg-r {
+    animation: hm-step calc(var(--howl-beat) * 2) calc(var(--howl-delay) - var(--howl-beat)) infinite;
+}
+.howlterm-dancing .hm-tail {
+    animation: hm-wag var(--howl-beat) var(--howl-delay) ease-in-out infinite;
+}
+@keyframes hm-bob {
+    0% { transform: translateY(0) scale(1.05, 0.94); animation-timing-function: ease-out; }
+    35% { transform: translateY(-10px) scale(0.98, 1.03); animation-timing-function: ease-in; }
+    100% { transform: translateY(0) scale(1.05, 0.94); }
+}
+@keyframes hm-sway {
+    0%, 44% { transform: rotate(-6deg) translateX(-6px); }
+    50%, 94% { transform: rotate(6deg) translateX(6px); }
+    100% { transform: rotate(-6deg) translateX(-6px); }
+}
+@keyframes hm-tilt {
+    0%, 100% { transform: rotate(-10deg); }
+    50% { transform: rotate(10deg); }
+}
+@keyframes hm-howl {
+    0%, 100% { transform: scale(0.8, 0.6); }
+    50% { transform: scale(1.2, 1.7); }
+}
+@keyframes hm-arm-l {
+    0%, 100% { rotate: 22deg; }
+    50% { rotate: 155deg; }
+}
+@keyframes hm-arm-r {
+    0%, 100% { rotate: -22deg; }
+    50% { rotate: -155deg; }
+}
+@keyframes hm-step {
+    0% { transform: translateY(-8px); }
+    30%, 100% { transform: translateY(0); }
+}
+@keyframes hm-wag {
+    0%, 100% { rotate: -30deg; }
+    50% { rotate: -10deg; }
+}
+/* Enter, once everything's shipped: a special move */
+.howlterm-monkey.move-spin {
+    animation: hm-spin calc(var(--howl-beat) * 2) ease-in-out;
+}
+.howlterm-monkey.move-jump {
+    animation: hm-jump calc(var(--howl-beat) * 2) ease-in-out;
+}
+.howlterm-monkey.move-flip {
+    animation: hm-flip calc(var(--howl-beat) * 2) ease-in-out;
+}
+.howlterm-monkey.move-split {
+    animation: hm-split calc(var(--howl-beat) * 2) ease-in-out;
+}
+@keyframes hm-spin {
+    to { transform: rotate(360deg); }
+}
+@keyframes hm-jump {
+    50% { transform: translateY(-70px) rotate(-8deg); }
+}
+@keyframes hm-flip {
+    to { transform: rotateY(360deg); }
+}
+@keyframes hm-split {
+    50% { transform: scale(1.35, 0.6); }
+}
+
+@media screen and (max-width: 600px) {
+    .howlterm-screen {
+        height: 50vh;
+        font-size: 12px;
+    }
+    .howlterm-led {
+        display: none;
+    }
+    .howlterm-build {
+        grid-template-areas: "title count" "bar bar" "dots dots";
+    }
+    .howlterm-build-bar {
+        font-size: 11px;
+    }
+    .howlterm-monkey {
+        right: 4px;
+        scale: 0.8;
+        transform-origin: 100% 100%;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .howlterm-inner.is-focused .howlterm-cursor,
+    .howlterm-build.is-danger,
+    .howlterm-build.is-full .howlterm-build-bar,
+    .howlterm-build.is-beat-a .howlterm-build-count b,
+    .howlterm-build.is-beat-b .howlterm-build-count b,
+    .howlterm-crt.howlterm-win-flash .howlterm-screen,
+    #howlterm-window.howlterm-shake,
+    #howlterm-window.howlterm-shake .howlterm-screen,
+    .howlterm-party .howlterm-screen,
+    .howlterm-shipped,
+    .howlterm-dancing .hm-sway,
+    .howlterm-dancing .hm-head,
+    .howlterm-dancing .hm-mouth,
+    .howlterm-dancing .hm-arm-l,
+    .howlterm-dancing .hm-arm-r,
+    .howlterm-dancing .hm-leg-l,
+    .howlterm-dancing .hm-leg-r,
+    .howlterm-dancing .hm-tail,
+    .howlterm-monkey[class*="move-"] {
+        animation: none;
+    }
+    .howlterm-rain {
+        display: none;
+    }
+    /* just a gentle bob, still on the beat */
+    .howlterm-dancing .hm-dancer {
+        animation: hm-gentle calc(var(--howl-beat) * 2) var(--howl-delay) ease-in-out infinite;
+    }
+}
+@keyframes hm-gentle {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-3px); }
+}
