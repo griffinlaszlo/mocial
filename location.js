@@ -46,8 +46,17 @@ var TRACKS = [
     { title: "HOWL (LIKE MONKEY)",  src: "Howl (like monkey).mp3" },
     { title: "COEURSICA",           src: "Coeursica.mp3" },
     { title: "PINK FLOYD - TIME",   src: "Pink Floyd - Time (No Intro⧸No Clocks).mp3" },
-    { title: "HOWL (INSTRUMENTAL)", src: "stems/howl/instrumental.mp3" }
+    { title: "HOWL (INSTRUMENTAL)", src: "stems/howl/instrumental.mp3" },
+    { title: "N.W.A - STRAIGHT OUTTA COMPTON (INSTRUMENTAL)", src: "stems/dre/instrumental.mp3", pads: true }
 ];
+var NWA_TRACK = TRACKS.length - 1;
+
+// The pads across the back of the car (only on the N.W.A track): the best of
+// drestem's HITS bank, as the same cut lines (stems/dre/line-NN.mp3), picked
+// short and punchy. They fire on the press, from decoded buffers.
+var PAD_DIR = "stems/dre/";
+var PADS = [[2, "ICE CUBE"], [4, "SAWED OFF"], [26, "DUCK"], [30, "CRAZY"],
+            [46, "AUTOMATIC"], [52, "VILLAIN"], [59, "EAZY"], [83, "DOPE"]];
 
 function el(tag, className, text) {
     var node = document.createElement(tag);
@@ -70,6 +79,7 @@ body.innerHTML =
         '<canvas class="loc-canvas" width="640" height="268" aria-label="The speedometer on the back of the car"></canvas>' +
         '<div class="loc-loading" hidden>LOADING...</div>' +
         '<button type="button" class="loc-skip">SKIP &#9656;&#9656;</button>' +
+        '<div class="loc-pads" hidden></div>' +
     '</div>' +
     '<div class="loc-bar">' +
         '<button type="button" class="loc-btn loc-play" disabled>&#9654; PLAY</button>' +
@@ -88,6 +98,7 @@ var playBtn = body.querySelector(".loc-play");
 var nextBtn = body.querySelector(".loc-next");
 var lcd = body.querySelector(".loc-lcd");
 var ctx2d = canvas.getContext("2d");
+var padsEl = body.querySelector(".loc-pads");
 
 // ===== State =================================================================
 
@@ -95,6 +106,7 @@ var phase = "idle";          // idle -> video -> player
 var loadToken = 0;
 var rafId = 0;
 var trackIndex = 0;
+var startTrack = 0;          // which track the CD opens on (the chat opens it on N.W.A)
 
 var audio = null;
 var audioCtx = null;
@@ -334,7 +346,7 @@ function buildDial() {
 
 // ===== The film ==============================================================
 
-function startFilm() {
+function startFilm(from) {
     stopAll();
     setPhase("video");
     skipBtn.classList.remove("show");
@@ -344,7 +356,7 @@ function startFilm() {
 
     var go = function() {
         loading.hidden = true;
-        video.currentTime = VIDEO_START;
+        video.currentTime = from != null ? from : VIDEO_START;
         var p = video.play();
         if (p && p.catch) p.catch(function() { /* blocked: a click on the film is the fallback */ });
     };
@@ -448,13 +460,14 @@ function loadCD() {
     setPhase("player");
     nextBtn.disabled = false;
     playBtn.disabled = false;
-    playTrack(0);
+    playTrack(startTrack);
 }
 
 function playTrack(i) {
     trackIndex = i;
     var track = TRACKS[i];
     lcd.textContent = track.title;
+    showPads(!!track.pads);
     audio.src = encodeURI(track.src);
     var p = audio.play();
     if (p && p.catch) p.catch(function() {
@@ -483,6 +496,86 @@ playBtn.addEventListener("click", function() {
     if (audio.paused) audio.play(); else audio.pause();
 });
 nextBtn.addEventListener("click", nextTrack);
+
+// ===== The pads ==============================================================
+
+var padBuffers = {};       // line number -> decoded AudioBuffer
+var padsLoading = false;
+var padGain = null;
+var padVoice = null;
+var lcdTimer = 0;
+
+PADS.forEach(function(p, i) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "loc-pad";
+    b.style.setProperty("--h", (150 + i * 28) % 360);
+    b.title = p[1];
+    b.innerHTML = '<span>' + (i + 1) + '</span>';
+    // on the press, not the release: that is the fast part
+    b.addEventListener("pointerdown", function(e) {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        hitPad(i);
+    });
+    b.addEventListener("keydown", function(e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); hitPad(i); } });
+    padsEl.appendChild(b);
+});
+
+function showPads(on) {
+    padsEl.hidden = !on;
+    if (on) loadPads();
+}
+
+function loadPads() {
+    if (padsLoading || !audioCtx) return;
+    padsLoading = true;
+    padGain = audioCtx.createGain();
+    padGain.gain.value = 1;
+    padGain.connect(analyser || audioCtx.destination);
+    PADS.forEach(function(p) {
+        fetch(PAD_DIR + "line-" + String(p[0]).padStart(2, "0") + ".mp3")
+            .then(function(r) { return r.arrayBuffer(); })
+            .then(function(buf) {
+                return new Promise(function(ok, no) { audioCtx.decodeAudioData(buf, ok, no); });
+            })
+            .then(function(decoded) { padBuffers[p[0]] = decoded; })
+            .catch(function() { padsLoading = false; });
+    });
+}
+
+function hitPad(i) {
+    if (padsEl.hidden || !audioCtx) return;
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    var p = PADS[i];
+    var buf = padBuffers[p[0]];
+    var btn = padsEl.children[i];
+    btn.classList.remove("hit"); void btn.offsetWidth; btn.classList.add("hit");
+    if (!buf) return;
+    var t = audioCtx.currentTime;
+    if (padVoice) {          // one voice at a time: a new hit cuts the last
+        try { padVoice.gain.gain.cancelScheduledValues(t); padVoice.gain.gain.setTargetAtTime(0, t, 0.008); padVoice.src.stop(t + 0.04); } catch (e) {}
+    }
+    var src = audioCtx.createBufferSource();
+    var g = audioCtx.createGain();
+    src.buffer = buf;
+    src.connect(g); g.connect(padGain);
+    src.start(t);
+    padVoice = { src: src, gain: g };
+    needle.vel += 5;
+    kickFlash = 1;
+    lcd.textContent = p[1];
+    clearTimeout(lcdTimer);
+    lcdTimer = setTimeout(function() { lcd.textContent = TRACKS[trackIndex].title; }, 900);
+}
+
+document.addEventListener("keydown", function(e) {
+    if (padsEl.hidden || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+    var t = e.target;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
+    var n = parseInt(e.key, 10);
+    if (n >= 1 && n <= PADS.length) hitPad(n - 1);
+});
 
 // ===== The needle ============================================================
 // A spring with a kick. The music sets where the needle wants to be, scaled
@@ -670,6 +763,7 @@ function stopAll() {
     punch.bass = punch.mid = punch.high = 0;
     agc.loud.lo = 0; agc.loud.hi = 0.2; fluxHi.bass = fluxHi.mid = fluxHi.high = 0.02; prevFreq.fill(0);
     kickFlash = 0; lastStep = 0; silentFrames = 0;
+    showPads(false);
     setPhase("idle");
 }
 
@@ -678,6 +772,32 @@ function stopAll() {
 new MutationObserver(function() {
     if (win.style.display === "none" && phase !== "idle") stopAll();
 }).observe(win, { attributes: true, attributeFilter: ["style"] });
+
+// Another window can open nodder as if SKIP had just been pressed: the film
+// jumps to just before the dial and plays into the player. `at` is where the
+// window should appear ({ left, top } in page pixels).
+window.openNodderSkipped = function(at) {
+    if (at) { win.style.left = at.left + "px"; win.style.top = at.top + "px"; }
+    showPopup("location-window", document.getElementById("location-icon-group"));
+    startFilm(SKIP_TO);
+};
+
+// The chat in claude-popup.js builds nodder into a message: the player's body
+// moves into `container`, the film jumps to the dial and the CD opens on
+// N.W.A. close() puts it all back.
+window.nodderEmbed = {
+    open: function(container) {
+        win.style.display = "";
+        container.appendChild(body);
+        startTrack = NWA_TRACK;
+        startFilm(SKIP_TO);
+    },
+    close: function() {
+        stopAll();
+        startTrack = 0;
+        win.appendChild(body);
+    }
+};
 
 makeElementDraggable("location-icon-group", function() {
     var origin = document.getElementById("location-icon-group");

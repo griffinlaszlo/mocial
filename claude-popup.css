@@ -1,0 +1,412 @@
+/* ===== claude ================================================================
+   The pixel mascot with headphones on the desktop; opens a popup that plays a
+   screen recording of typing "let's create something with music" and stops on the
+   finished sentence (claude-popup.js). */
+#claude-icon-group {
+    top: 74px;
+    right: 223px;
+}
+#claude-icon {
+    -webkit-user-drag: none;
+    user-drag: none;
+    user-select: none;
+    position: absolute;
+    top: 0;
+    right: 26px; /* centers the 48px icon within the 100px group */
+    width: 48px;
+    height: auto;
+    image-rendering: pixelated;
+}
+#claude-icon-label {
+    position: absolute;
+    top: 50px;
+    right: 0;
+    width: 100px;
+    text-align: center;
+    font-family: 'W95FA', sans-serif;
+    font-size: 13px;
+    line-height: 1.2;
+}
+#claude-icon-label a {
+    color: #fff;
+    text-decoration: none;
+}
+
+#claude-window {
+    display: none;
+    width: 640px;
+    max-width: calc(100vw - 16px);
+    left: 26vw;
+    top: 6vw;
+    text-align: left;
+}
+#claude-window:focus {
+    outline: none;
+}
+.claude-inner {
+    background: #c0c0c0;
+    padding: 4px;
+    line-height: 1.3;
+}
+.claude-stage {
+    position: relative;
+    container-type: inline-size;
+    aspect-ratio: 1514 / 982;
+    overflow: hidden;
+    background: #000;
+    box-shadow: inset -1px -1px #fff, inset 1px 1px #808080;
+}
+.claude-video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+}
+
+/* ----- the album, popping out from behind the input bar on the right -----
+   The bar is part of the video, so the album lives in a strip that ends at the
+   bar's top edge and is clipped there; it takes the stage back on click. */
+.claude-peek {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 83.6%;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 3;
+}
+.claude-peek .claude-album {
+    pointer-events: auto;
+}
+.claude-album {
+    position: absolute;
+    right: 6%;
+    bottom: 1.3cqw;
+    width: 5.7cqw;
+    padding: 0;
+    border: 0;
+    background: none;
+    transform: rotate(9deg);
+    transform-origin: 50% 100%;
+    cursor: url('cursor-pointer.png') 8 0, pointer;
+    z-index: 3;
+}
+.claude-stage > .claude-album {
+    right: auto;
+    bottom: auto;
+}
+.claude-album[hidden] {
+    display: none;
+}
+.claude-album img {
+    display: block;
+    width: 100%;
+    height: auto;
+    box-shadow: 0 0.4cqw 1cqw rgba(0, 0, 0, 0.7), 0 0 0 0.1cqw rgba(255, 255, 255, 0.25);
+    border-radius: 0.2cqw;
+}
+.claude-album.is-popping {
+    animation: claude-pop 0.7s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+@keyframes claude-pop {
+    from { transform: translateY(70%) scale(0.2) rotate(0deg); opacity: 0; }
+    to   { transform: rotate(9deg); opacity: 1; }
+}
+/* once the notes start it wiggles and glows so people know to press it */
+.claude-album.is-calling {
+    animation: claude-call 1.1s ease-in-out infinite;
+}
+.claude-album.is-calling img {
+    box-shadow: 0 0.4cqw 1cqw rgba(0, 0, 0, 0.7), 0 0 1.4cqw rgba(255, 196, 64, 0.65);
+}
+.claude-album:hover {
+    filter: brightness(1.12);
+}
+@keyframes claude-call {
+    0%, 100% { transform: rotate(9deg) scale(1); }
+    25%      { transform: rotate(6deg) scale(1.05); }
+    75%      { transform: rotate(12deg) scale(1.05); }
+}
+.claude-album.is-open {
+    cursor: default;
+    pointer-events: none;
+    transition: left 0.8s cubic-bezier(0.3, 0.9, 0.3, 1), top 0.8s cubic-bezier(0.3, 0.9, 0.3, 1),
+                width 0.8s cubic-bezier(0.3, 0.9, 0.3, 1), transform 0.8s cubic-bezier(0.3, 0.9, 0.3, 1);
+}
+
+.claude-note {
+    position: absolute;
+    top: 0;
+    color: #ffd24a;
+    text-shadow: 0 0 0.8cqw rgba(255, 190, 40, 0.9), 0 0.2cqw 0.4cqw rgba(0, 0, 0, 0.6);
+    pointer-events: none;
+    line-height: 1;
+    animation: claude-note 2.2s ease-out forwards;
+}
+@keyframes claude-note {
+    0%   { transform: translate(0, 0) rotate(0deg) scale(0.4); opacity: 0; }
+    15%  { opacity: 1; }
+    100% { transform: translate(var(--dx), -7cqw) rotate(var(--rot)) scale(1.15); opacity: 0; }
+}
+
+/* ----- the fake Claude window the video turns into ----- */
+.cu {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    background: #1a1a1a;
+    color: #e9e9e9;
+    font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
+    font-size: 1.7cqw;
+    opacity: 0;
+    transition: opacity 0.4s ease;
+    z-index: 2;
+}
+.cu.show {
+    opacity: 1;
+}
+.cu-side {
+    flex: 0 0 31.5%;
+    box-sizing: border-box;
+    padding: 5.5cqw 1cqw 1cqw;
+    background: #161616;
+    border-right: 1px solid #262626;
+    position: relative;
+}
+.cu-new {
+    padding: 1.1cqw 1.2cqw;
+    margin-bottom: 1.2cqw;
+    border-radius: 1cqw;
+    background: #333;
+}
+.cu-nav {
+    padding: 0.95cqw 1.2cqw;
+    color: #d6d6d6;
+}
+.cu-nav em, .cu-me em {
+    font-style: normal;
+    font-size: 1.2cqw;
+    color: #9a9a9a;
+    margin-left: 0.5cqw;
+}
+.cu-group {
+    padding: 2cqw 1.2cqw 0.6cqw;
+    color: #8c8c8c;
+    font-size: 1.5cqw;
+}
+.cu-me {
+    position: absolute;
+    left: 2.2cqw;
+    bottom: 1.6cqw;
+}
+.cu-me i {
+    display: inline-block;
+    width: 2.6cqw;
+    height: 2.6cqw;
+    line-height: 2.6cqw;
+    margin-right: 0.8cqw;
+    border-radius: 50%;
+    background: #c9531f;
+    color: #fff;
+    font-style: normal;
+    font-size: 1.3cqw;
+    text-align: center;
+}
+.cu-main {
+    flex: 1 1 auto;
+    min-width: 0;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+}
+.cu-head {
+    padding: 2.4cqw 3cqw 1cqw;
+    color: #9a9a9a;
+}
+.cu-chat {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #3a3a3a transparent;
+    padding: 1cqw 2.6cqw 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1.4cqw;
+}
+.cu-user {
+    align-self: flex-end;
+    max-width: 70%;
+    padding: 1cqw 1.6cqw;
+    border-radius: 1.4cqw;
+    background: #2f2f2f;
+    animation: cu-in 0.35s ease both;
+}
+.cu-claude {
+    display: flex;
+    gap: 1.2cqw;
+    align-items: flex-start;
+    animation: cu-in 0.35s ease both;
+}
+.cu-av {
+    flex: 0 0 4cqw;
+    width: 4cqw;
+    height: auto;
+    margin-top: 0.2cqw;
+    image-rendering: pixelated;
+}
+.cu-col {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+/* an empty box the album flies into; the album itself lives on the stage */
+.cu-slot {
+    width: 20cqw;
+    aspect-ratio: 1;
+    margin-bottom: 1.2cqw;
+}
+.cu-text {
+    line-height: 1.5;
+    color: #f0f0f0;
+    min-height: 1.5em;
+}
+.cu-dots {
+    color: #888;
+    letter-spacing: 0.3cqw;
+    animation: cu-blink 1s ease-in-out infinite;
+}
+@keyframes cu-blink { 50% { opacity: 0.25; } }
+@keyframes cu-in {
+    from { opacity: 0; transform: translateY(1cqw); }
+    to   { opacity: 1; transform: none; }
+}
+.cu-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1cqw;
+    padding: 0 2.6cqw 1.2cqw 8cqw;
+    min-height: 0;
+}
+.cu-chip {
+    padding: 0.8cqw 1.6cqw;
+    border: 1px solid #4a4a4a;
+    border-radius: 2cqw;
+    background: #242424;
+    color: #f0f0f0;
+    font: inherit;
+    cursor: url('cursor-pointer.png') 8 0, pointer;
+    animation: cu-in 0.4s ease both;
+}
+.cu-chip:hover {
+    background: #3a3a3a;
+    border-color: #d97757;
+}
+.cu-bar {
+    display: flex;
+    align-items: center;
+    gap: 1.2cqw;
+    margin: 0 1.4cqw 1.6cqw;
+    padding: 1.3cqw 1.8cqw;
+    border-radius: 2.6cqw;
+    background: #292929;
+    border: 1px solid #3a3a3a;
+}
+.cu-plus {
+    color: #bbb;
+    font-size: 2.4cqw;
+    line-height: 1;
+}
+.cu-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: none;
+    color: #f0f0f0;
+    font: inherit;
+    font-size: 1.85cqw;
+}
+.cu-input::placeholder {
+    color: #888;
+}
+.cu-send {
+    border: 0;
+    background: none;
+    color: #bbb;
+    font-size: 2.2cqw;
+    padding: 0;
+    cursor: url('cursor-pointer.png') 8 0, pointer;
+}
+
+/* the album, once it has landed in the message, scrolls with the chat */
+.claude-album.is-docked {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    display: block;
+    width: 100%;
+    transform: rotate(-3deg);
+    pointer-events: none;
+    cursor: default;
+}
+.cu-slot { flex: none; }
+.cu-chat > * { flex: none; }
+.cu-text + .cu-text { margin-top: 1cqw; }
+.cu-progress {
+    margin-top: 1.2cqw;
+    height: 1.2cqw;
+    border-radius: 1cqw;
+    background: #2c2c2c;
+    overflow: hidden;
+}
+.cu-fill {
+    height: 100%;
+    width: 0;
+    background: #d97757;
+    transition: width 0.14s linear;
+}
+.cu-pct {
+    margin-top: 0.6cqw;
+    color: #8c8c8c;
+    font-size: 1.4cqw;
+}
+/* nodder, built into a message */
+.cu-card {
+    margin-top: 1.2cqw;
+    max-width: 52cqw;
+    line-height: 1.3;
+    animation: cu-in 0.4s ease both;
+}
+#claude-window.is-ui {
+    width: 760px;
+}
+.cu-card .loc-btn {
+    white-space: nowrap;
+    padding: 5px 8px;
+}
+
+/* the mouse that clicks the album for you */
+.claude-cursor {
+    position: absolute;
+    z-index: 6;
+    width: 14px;
+    height: 21px;
+    pointer-events: none;
+    line-height: 0;
+    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6));
+    transition: transform 0.12s ease;
+}
+.claude-cursor svg {
+    display: block;
+    width: 14px;
+    height: 21px;
+}
+.claude-cursor.is-click {
+    transform: scale(0.82);
+}
+.claude-album.is-pressed {
+    filter: brightness(1.25);
+}

@@ -198,3 +198,44 @@ body.dark-mode .loc-inner {
 @keyframes loc-pulse {
     50% { background: #e8ffe8; }
 }
+
+/* ----- the pads across the back of the car (N.W.A track only) ----- */
+.loc-pads {
+    position: absolute;
+    left: 23%;
+    top: 78%;
+    width: 62%;
+    height: 17%;
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 3%;
+    z-index: 3;
+}
+.loc-pads[hidden] {
+    display: none;
+}
+.loc-pad {
+    -webkit-appearance: none;
+    appearance: none;
+    padding: 0;
+    border: 1px solid hsl(var(--h), 100%, 65%);
+    border-radius: 18%;
+    background: hsla(var(--h), 100%, 55%, 0.22);
+    box-shadow: 0 0 8px hsla(var(--h), 100%, 60%, 0.75), inset 0 0 6px hsla(var(--h), 100%, 70%, 0.5);
+    color: hsl(var(--h), 100%, 88%);
+    font-family: 'W95FA', Tahoma, sans-serif;
+    font-size: 11px;
+    line-height: 1;
+    cursor: url('cursor-pointer.png') 8 0, pointer;
+    touch-action: manipulation;
+}
+.loc-pad:hover {
+    background: hsla(var(--h), 100%, 60%, 0.4);
+}
+.loc-pad.hit {
+    animation: loc-padhit 0.22s ease-out;
+}
+@keyframes loc-padhit {
+    0%   { background: hsl(var(--h), 100%, 85%); transform: scale(0.88); box-shadow: 0 0 18px hsl(var(--h), 100%, 75%); }
+    100% { transform: scale(1); }
+}
