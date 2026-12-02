@@ -14,10 +14,17 @@ clips were re-cut.
   as coloured waveforms, with the instrumentals on top and the acapellas
   below. The acapella lanes stay empty until a voice actually plays (the VOX
   stem or a vocal pad), and it scrolls away from there. Each deck has a jog
-  wheel, an overview you can click to jump, INST / VOX and SYNC. SYNC
+  wheel you can grab and scratch, an overview you can click to jump,
+  INST / VOX and SYNC. SYNC
   matches the other deck's tempo without changing pitch and keeps the bars
   lined up. The mixer has three-band EQ per deck, channel faders with
   meters, a pads knob and a crossfader. The waveforms come from
   `../stems/waveforms.json`: low / mid / high loudness at 100 frames a
   second. V3 is the newest, so the icon opens it first, but it lives here
   and loads on first use; `stems.js` is still V2.
+  Scratching: once a deck has loaded, its instrumental and acapella are
+  decoded into mono copies, about 30 MB a deck, and an AudioWorklet plays
+  them at the hand's speed, either way. The playback follows the hand on a
+  spring; one turn of the wheel is 1.8 s of music, like a 33 1/3 record.
+  Letting go of a playing deck spins it back up and hands back to the
+  stems.

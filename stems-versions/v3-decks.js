@@ -129,6 +129,7 @@ function ensureCtx() {
         graph = { ctx: ctx, master: master, pads: pads };
         DECKS.forEach(function(d) { buildChain(d); });
         mixer.apply();
+        DECKS.forEach(prepareScratch);
     }
     if (graph.ctx.state === "suspended") graph.ctx.resume();
     return graph;
@@ -246,6 +247,7 @@ function loadDeck(d) {
         });
     })).then(function() {
         d.ready = true;
+        prepareScratch(d);
         if (d.wantPlay) { d.wantPlay = false; play(d); }
     }, function() { d.loading = null; });
     return d.loading;
@@ -254,8 +256,158 @@ function loadDeck(d) {
 function inst(d) { return d.parts[0].el; }
 
 function songNow(d) {
+    if (d.scratching) return ((d.scratchPos % d.length) + d.length) % d.length;
     if (d.playing && d.ready && !inst(d).paused) return inst(d).currentTime;
     return d.pos;
+}
+
+// ===== Scratching ============================================================
+// The <audio> stems can't play backwards, so each deck gets a scratch engine:
+// its instrumental and its acapella decoded once into compact mono copies,
+// read by an AudioWorklet at whatever speed - either way - the hand on the
+// jog wheel is going. The hand sets a target position and the playback
+// follows it on a spring, which is what gives the scratch its sound; holding
+// still stops the record. It plays into the deck's EQ, so the mixer applies.
+// One turn of the wheel is 1.8 s of music, a 33 1/3 record.
+
+var TURN_SECONDS = 1.8;
+var SCRATCH_CODE =
+    "class SP3Scratch extends AudioWorkletProcessor {" +
+    "  constructor() { super(); this.inst = null; this.vox = null; this.sr = 22050; this.mode = 'off';" +
+    "    this.pos = 0; this.vel = 0; this.target = 0; this.playVel = 1; this.gi = 1; this.gv = 0; this.fade = 0; this.n = 0;" +
+    "    this.x1 = 0; this.y1 = 0;" +
+    "    this.port.onmessage = (e) => { var m = e.data;" +
+    "      if (m.type === 'load') { this.inst = m.inst; this.vox = m.vox; this.sr = m.sr; }" +
+    "      else if (m.type === 'grab') { this.pos = m.pos; this.target = m.pos; this.vel = m.vel; this.mode = 'hand'; }" +
+    "      else if (m.type === 'target') { this.target = m.pos; }" +
+    "      else if (m.type === 'release') { this.mode = 'play'; this.playVel = m.vel; }" +
+    "      else if (m.type === 'settle') { this.mode = 'settle'; }" +
+    "      else if (m.type === 'stop') { this.mode = 'off'; }" +
+    "      else if (m.type === 'gains') { this.gi = m.inst; this.gv = m.vox; } }; }" +
+    "  process(inputs, outputs) {" +
+    "    var L = outputs[0][0], R = outputs[0][1] || L, n = L.length;" +
+    "    if (!this.inst || (this.mode === 'off' && this.fade <= 0)) { L.fill(0); if (R !== L) R.fill(0); return true; }" +
+    "    var dt = 1 / sampleRate, w = 70, N = this.inst.length;" +
+    "    for (var i = 0; i < n; i++) {" +
+    "      if (this.mode === 'hand') this.vel += (w * w * (this.target - this.pos) - 2 * w * this.vel) * dt;" +
+    "      else if (this.mode === 'play') this.vel += (this.playVel - this.vel) * Math.min(1, dt * 14);" +
+    "      else if (this.mode === 'settle') this.vel -= this.vel * Math.min(1, dt * 25);" +
+    "      this.pos += this.vel * dt;" +
+    "      this.fade = this.mode === 'off' ? Math.max(0, this.fade - dt / 0.02) : Math.min(1, this.fade + dt / 0.004);" +
+    "      var p = this.pos * this.sr; p = ((p % N) + N) % N;" +
+    "      var i0 = p | 0, f = p - i0, i1 = i0 + 1 < N ? i0 + 1 : 0;" +
+    "      var s = (this.inst[i0] * (1 - f) + this.inst[i1] * f) * this.gi;" +
+    "      if (this.vox) s += (this.vox[i0] * (1 - f) + this.vox[i1] * f) * this.gv;" +
+    // a held record sits on one sample; this DC blocker turns that into
+    // silence instead of a constant offset (and the clicks it would cause)
+    "      var y = s - this.x1 + 0.997 * this.y1; this.x1 = s; this.y1 = y;" +
+    "      L[i] = y * this.fade; if (R !== L) R[i] = L[i];" +
+    "    }" +
+    "    if (++this.n % 4 === 0) this.port.postMessage({ pos: this.pos, vel: this.vel });" +
+    "    return true; } }" +
+    "registerProcessor('sp3-scratch', SP3Scratch);";
+
+var scratchModule = null;
+function loadScratchModule() {
+    if (!scratchModule) {
+        var url = URL.createObjectURL(new Blob([SCRATCH_CODE], { type: "application/javascript" }));
+        scratchModule = graph.ctx.audioWorklet.addModule(url);
+        scratchModule.catch(function() { scratchModule = null; });
+    }
+    return scratchModule;
+}
+
+// Decode the deck's stems one at a time (each full decode is big, so it's
+// folded down to mono at half rate and let go before the next)
+function prepareScratch(d) {
+    if (d.scratchReady || d.scratchLoading || !graph || !graph.ctx.audioWorklet || !d.ready) return;
+    var ctx = graph.ctx, sums = { inst: null, vox: null }, sr = 0;
+    d.scratchLoading = loadScratchModule().then(function() {
+        return d.parts.reduce(function(chain, p) {
+            return chain.then(function() {
+                return fetch(p.el.src).then(function(r) { return r.arrayBuffer(); }).then(function(b) {
+                    return new Promise(function(res, rej) { ctx.decodeAudioData(b, res, rej); });
+                }).then(function(buf) {
+                    var step = buf.sampleRate >= 44100 ? 2 : 1, n = Math.floor(buf.length / step);
+                    var l = buf.getChannelData(0), r = buf.numberOfChannels > 1 ? buf.getChannelData(1) : l;
+                    var out = sums[p.kind] || (sums[p.kind] = new Float32Array(n));
+                    for (var i = 0; i < n && i < out.length; i++) {
+                        var j = i * step;
+                        out[i] += step === 2 ? (l[j] + r[j] + l[j + 1] + r[j + 1]) * 0.25 : (l[j] + r[j]) * 0.5;
+                    }
+                    sr = buf.sampleRate / step;
+                });
+            });
+        }, Promise.resolve());
+    }).then(function() {
+        var node = new AudioWorkletNode(ctx, "sp3-scratch", { numberOfInputs: 0, outputChannelCount: [2] });
+        node.connect(d.eq.low);
+        node.port.onmessage = function(e) { d.scratchPos = e.data.pos; };
+        var transfer = [sums.inst.buffer];
+        if (sums.vox) transfer.push(sums.vox.buffer);
+        node.port.postMessage({ type: "load", inst: sums.inst, vox: sums.vox, sr: sr }, transfer);
+        d.scratchNode = node;
+        d.scratchReady = true;
+        if (d.ui) d.ui.jog.classList.add("ready");
+    }, function() { d.scratchLoading = null; });
+}
+
+function jogAngle(d, e) {
+    var r = d.ui.jog.getBoundingClientRect();
+    return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180 / Math.PI;
+}
+
+function grabJog(d, e) {
+    if (!d.scratchReady) return false;
+    ensureCtx();
+    var wasPlaying = d.playing;
+    d.scratchPos = songNow(d);
+    if (wasPlaying) {
+        d.parts.forEach(function(p) { p.el.pause(); });
+        closeSpan(d);
+    }
+    d.scratching = true;
+    d.wasPlaying = wasPlaying;
+    d.handPos = d.scratchPos;
+    d.lastAngle = jogAngle(d, e);
+    clearTimeout(d.handBack);
+    d.scratchNode.port.postMessage({ type: "gains", inst: d.on.inst ? 1 : 0, vox: d.on.vox ? 1 : 0 });
+    d.scratchNode.port.postMessage({ type: "grab", pos: d.scratchPos, vel: wasPlaying ? d.rate : 0 });
+    d.ui.jog.classList.add("scratching");
+    return true;
+}
+
+function moveJog(d, e) {
+    var a = jogAngle(d, e), da = a - d.lastAngle;
+    if (da > 180) da -= 360;
+    if (da < -180) da += 360;
+    d.lastAngle = a;
+    d.handPos += da / 360 * TURN_SECONDS * d.rate;
+    d.scratchNode.port.postMessage({ type: "target", pos: d.handPos });
+}
+
+// Let go: a playing deck spins back up and hands over to the stems; a stopped
+// one comes to rest where it was left
+function releaseJog(d) {
+    d.ui.jog.classList.remove("scratching");
+    var node = d.scratchNode;
+    node.port.postMessage({ type: d.wasPlaying ? "release" : "settle", vel: d.rate });
+    d.handBack = setTimeout(function() {
+        var t = ((d.scratchPos % d.length) + d.length) % d.length;
+        d.scratching = false;
+        d.pos = t;
+        if (d.wasPlaying && d.playing) {
+            d.parts.forEach(function(p) {
+                try { p.el.currentTime = t; } catch (e) {}
+                p.el.playbackRate = d.rate;
+                p.el.play().catch(function() {});
+            });
+            openSpan(d);
+        } else {
+            seek(d, t);
+        }
+        node.port.postMessage({ type: "stop" });
+    }, d.wasPlaying ? 160 : 120);
 }
 
 function openSpan(d) {
@@ -312,6 +464,7 @@ function toggleStem(d, kind) {
         if (p.kind === kind && p.gain) p.gain.gain.setTargetAtTime(d.on[kind] ? 1 : 0, graph.ctx.currentTime, 0.01);
     });
     if (kind === "vox") { if (d.on.vox) openSpan(d); else closeSpan(d); }
+    if (d.scratchNode) d.scratchNode.port.postMessage({ type: "gains", inst: d.on.inst ? 1 : 0, vox: d.on.vox ? 1 : 0 });
     if (!d.playing && d.on[kind]) play(d);
     render(d);
 }
@@ -349,7 +502,7 @@ function alignPhase(d) {
 // Keep each deck's stems together, and synced decks on the beat
 setInterval(function() {
     DECKS.forEach(function(d) {
-        if (!d.playing || !d.ready) return;
+        if (!d.playing || !d.ready || d.scratching) return;
         var t = inst(d).currentTime;
         d.parts.forEach(function(p, i) {
             if (i && Math.abs(p.el.currentTime - t) > 0.04) { try { p.el.currentTime = t; } catch (e) {} }
@@ -517,6 +670,26 @@ function buildDeck(d) {
         seek(d, (e.clientX - r.left) / r.width * d.length);
     });
     ui.ring = p.querySelector(".sp3-ring");
+    // Grab the platter to scratch
+    ui.jog = p.querySelector(".sp3-jog");
+    ui.jog.setAttribute("aria-label", d.title + " jog wheel: drag around to scratch");
+    ui.jog.addEventListener("pointerdown", function(e) {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (!grabJog(d, e)) return;
+        try { ui.jog.setPointerCapture(e.pointerId); } catch (err) {}
+        function mv(ev) { moveJog(d, ev); }
+        function up() {
+            ui.jog.removeEventListener("pointermove", mv);
+            ui.jog.removeEventListener("pointerup", up);
+            ui.jog.removeEventListener("pointercancel", up);
+            releaseJog(d);
+        }
+        ui.jog.addEventListener("pointermove", mv);
+        ui.jog.addEventListener("pointerup", up);
+        ui.jog.addEventListener("pointercancel", up);
+    });
     ui.jogBpm = p.querySelector(".sp3-jogc b");
     ui.bpm = p.querySelector(".sp3-bpm");
     ui.rate = p.querySelector(".sp3-rate");
@@ -942,6 +1115,10 @@ new MutationObserver(function() {
     if (!win.getClientRects().length) {
         DECKS.forEach(function(d) { if (d.playing || d.wantPlay) pause(d); });
         stopPads();
+        DECKS.forEach(function(d) {
+            if (d.scratchNode) d.scratchNode.port.postMessage({ type: "stop" });
+            d.scratching = false;
+        });
     }
 }).observe(win, { attributes: true, attributeFilter: ["style"] });
 

@@ -466,3 +466,18 @@
         height: 200px;
     }
 }
+
+/* Scratching: grab the platter once its scratch engine has loaded */
+.sp3-jog {
+    touch-action: none;
+}
+.sp3-jog.ready {
+    cursor: grab;
+}
+.sp3-jog.scratching {
+    cursor: grabbing;
+}
+.sp3-jog.scratching .sp3-ring {
+    border-color: var(--deck);
+    box-shadow: 0 0 0 2px #0c0d10, 0 0 14px var(--deck), inset 0 0 10px rgba(0, 0, 0, 0.7);
+}
