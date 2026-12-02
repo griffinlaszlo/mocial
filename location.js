@@ -45,7 +45,6 @@ var TRACKS = [
     { title: "PLAYBOI CARTI - LOCATION (INSTRUMENTAL)", src: "stems/location/instrumental.mp3" },
     { title: "HOWL (LIKE MONKEY)",  src: "Howl (like monkey).mp3" },
     { title: "COEURSICA",           src: "Coeursica.mp3" },
-    { title: "PINK FLOYD - TIME",   src: "Pink Floyd - Time (No Intro⧸No Clocks).mp3" },
     { title: "HOWL (INSTRUMENTAL)", src: "stems/howl/instrumental.mp3" }
 ];
 
