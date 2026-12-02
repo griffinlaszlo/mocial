@@ -1,12 +1,13 @@
-// player-versions - a V0 / V1 / V2 / V3 switch in the title bar of the stem
-// player, to flip between the designs it went through. Loaded after main.js,
-// before stems.js.
+// player-versions - a V0 / V1 / V2 switch in the title bar of the stem player
+// and of drestem, to flip between the designs each went through. Loaded after
+// main.js, before stems.js and drestem.js.
 //
-// V2 is the live stems.js and loads with the page, like every other window.
-// The others sit in stems-versions/ and load the first time you pick them.
-// Each version builds its own window with its own id and registers it here
-// (PlayerVersions.register); the desktop icon belongs to this file, so it
-// opens whichever version you used last (the newest the first time).
+// The newest version of each is the live file (stems.js, drestem.js) and loads
+// with the page, like every other window. The older ones sit in stems-versions/
+// and drestem-versions/ and load the first time you pick them. Each version
+// builds its own window with its own id and registers it here
+// (PlayerVersions.register); the desktop icon belongs to this file, so it opens
+// whichever version you used last (the newest the first time).
 //
 // Switching hides the open version - which stops its audio, like its X - and
 // opens the other where the first one was.
@@ -22,6 +23,14 @@ var GROUPS = {
             { label: "V2", name: "lyric pads + REC", win: "stems-window" },
             { label: "V3", name: "decks", win: "stems-v3-window", src: "stems-versions/v3-decks.js?v=2",
               css: "stems-versions/v3-decks.css?v=1" }
+        ]
+    },
+    drestem: {
+        icon: "drestem-icon-group",
+        versions: [
+            { label: "V0", name: "lyric list", win: "drestem-v0-window", src: "drestem-versions/v0-lyric-list.js?v=1",
+              css: "drestem-versions/v0-lyric-list.css?v=1" },
+            { label: "V1", name: "pad game", win: "drestem-window" }
         ]
     }
 };
