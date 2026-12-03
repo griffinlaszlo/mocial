@@ -1,15 +1,11 @@
 // ticker - the @griffinlaszlo exchange: the channel's numbers on TikTok,
-// YouTube and Instagram drawn as a green phosphor stock board.
+// YouTube and Instagram as a small green phosphor stock board.
 //
-//   tape     every platform's following and its move since the last reading,
-//            the total reach and the biggest videos, rolling right to left
-//   header   the baby photo from the Instagram profile, the handle, total
-//            following across all three and its move
-//   board    one quote per platform: following (the "price"), its move, a
-//            chart of every video's views in the order they went up (log
-//            scale, so a 30M breakout and a 50K post both read), counts, and
-//            the newest video against the platform's median
-//   movers   the ten biggest videos anywhere
+//   tape     total following, each platform's following and its move since
+//            the last reading, and the three biggest videos, rolling past
+//   header   the Instagram baby photo, the handle, total following
+//   board    one quote per platform: following and its move, a chart of every
+//            video's views in posting order (log scale), total views
 //
 // Every number comes from griffinlaszlo-stats.js; nothing here is typed in.
 // Loaded after main.js: buildWindowChrome for the title bar, showPopup for the
@@ -50,25 +46,14 @@ function trim(x) {
     // drop trailing zeros after the point only: 2.30 -> 2.3, 10.0 -> 10, 840 stays 840
     return (x >= 100 ? x.toFixed(0) : x >= 10 ? x.toFixed(1) : x.toFixed(2)).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
 }
-function stamp(iso) {
-    var m = ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
-    var p = iso.split("-");
-    return m[+p[1] - 1] + " " + (+p[2]) + " " + p[0];
-}
 
-// A move between the last two readings of a count: direction, size, words
+// A move between the last two readings of a count, as an arrow and an amount
 function move(series) {
     var a = series[series.length - 2], b = series[series.length - 1];
-    if (!a) return { dir: "flat", text: "■ FIRST READING" };
-    var d = b[1] - a[1];
-    var pct = a[1] ? d / a[1] * 100 : 0;
+    var d = a ? b[1] - a[1] : 0;
     var dir = d > 0 ? "up" : d < 0 ? "down" : "flat";
     var arrow = dir === "up" ? "▲" : dir === "down" ? "▼" : "■";
-    return {
-        dir: dir,
-        text: arrow + " " + (d === 0 ? "0" : compact(Math.abs(d))) + " (" + (d >= 0 ? "+" : "−") +
-              Math.abs(pct).toFixed(1) + "%) SINCE " + stamp(a[0]).slice(0, 6)
-    };
+    return { dir: dir, text: arrow + (d === 0 ? "0" : compact(Math.abs(d))) };
 }
 
 var plats = S.platforms;
@@ -77,7 +62,6 @@ var totalSeries = plats[0].followers.map(function(pt, i) {
     return [pt[0], plats.reduce(function(s, p) { return s + (p.followers[i] ? p.followers[i][1] : 0); }, 0)];
 });
 var totalNow = totalSeries[totalSeries.length - 1][1];
-var totalViews = plats.reduce(function(s, p) { return s + p.views; }, 0);
 
 // ===== Build the screen =====================================================
 
@@ -89,13 +73,11 @@ var tape = el("div", "tk-tape");
 tape.setAttribute("aria-hidden", "true");
 var track = el("div", "tk-tape-track");
 function tapeItems() {
-    var items = [];
-    items.push(["GRFN", "REACH " + compact(totalNow) + " " + move(totalSeries).text.split(" SINCE")[0]]);
+    var items = [["GRFN", compact(totalNow) + " " + move(totalSeries).text]];
     plats.forEach(function(p) {
-        items.push([p.symbol, compact(followerNow(p)) + " " + move(p.followers).text.split(" SINCE")[0]]);
+        items.push([p.symbol, compact(followerNow(p)) + " " + move(p.followers).text]);
     });
-    items.push(["VIEWS", compact(totalViews) + " ALL-TIME"]);
-    S.top.slice(0, 5).forEach(function(v) {
+    S.top.slice(0, 3).forEach(function(v) {
         items.push([PLATFORM_LABEL[v.p], "“" + v.t + "” " + compact(v.v)]);
     });
     return items;
@@ -111,7 +93,7 @@ for (var pass = 0; pass < 2; pass++) {
 tape.appendChild(track);
 crt.appendChild(tape);
 
-// header
+// header: photo, handle, total following
 var head = el("div", "tk-head");
 var port = el("div", "tk-porthole");
 var avatar = el("img", "tk-avatar");
@@ -120,12 +102,10 @@ avatar.alt = "Griffin's Instagram profile photo";
 avatar.draggable = false;
 port.appendChild(avatar);
 head.appendChild(port);
-var id = el("div", "tk-id");
-id.appendChild(el("div", "tk-handle", S.handle));
-id.appendChild(el("div", "tk-sub", "The Ski Man · TT / YT / IG"));
-head.appendChild(id);
+var handle = el("div", "tk-handle", S.handle);
+handle.appendChild(el("span", "tk-cursor"));
+head.appendChild(handle);
 var total = el("div", "tk-total");
-total.appendChild(el("div", "tk-label", "Total following"));
 var big = el("div", "tk-big", compact(totalNow));
 big.setAttribute("data-count", totalNow);
 total.appendChild(big);
@@ -134,7 +114,7 @@ total.appendChild(el("div", "tk-chg " + tm.dir, tm.text));
 head.appendChild(total);
 crt.appendChild(head);
 
-// board
+// board: one quote per platform
 var board = el("div", "tk-board");
 var charts = [];
 plats.forEach(function(p) {
@@ -142,76 +122,27 @@ plats.forEach(function(p) {
     card.href = p.url;
     card.target = "_blank";
     card.rel = "noopener";
-    card.setAttribute("aria-label", p.name + ", " + compact(followerNow(p)) + " followers. Opens the channel.");
+    card.setAttribute("aria-label", p.name + ", " + compact(followerNow(p)) + " followers, " + compact(p.views) + " views");
 
+    var m = move(p.followers);
     var top = el("div", "tk-card-top");
-    top.appendChild(el("span", "tk-sym", p.symbol));
     top.appendChild(el("span", "tk-name", p.name.toUpperCase()));
+    top.appendChild(el("span", "tk-chg " + m.dir, m.text));
     card.appendChild(top);
 
     var price = el("div", "tk-price", compact(followerNow(p)));
     price.setAttribute("data-count", followerNow(p));
     card.appendChild(price);
-    var label = el("small", null, "FOLLOWERS");
-    price.appendChild(label);
-    var m = move(p.followers);
-    card.appendChild(el("div", "tk-chg " + m.dir, m.text));
 
     var canvas = el("canvas", "tk-chart");
-    canvas.setAttribute("role", "img");
-    canvas.setAttribute("aria-label", "Views on each of " + p.counted + " " + p.name + " videos, oldest to newest");
+    canvas.setAttribute("aria-hidden", "true");
     card.appendChild(canvas);
     charts.push({ canvas: canvas, series: p.series });
 
-    var dl = el("dl", "tk-stats");
-    [["POSTS", p.posts.toLocaleString("en")],
-     ["VIEWS", compact(p.views)],
-     ["MEDIAN", compact(p.median)],
-     ["1M+ HITS", String(p.hits)],
-     ["BEST", compact(p.best.v)]].forEach(function(row) {
-        dl.appendChild(el("dt", null, row[0]));
-        dl.appendChild(el("dd", null, row[1]));
-    });
-    card.appendChild(dl);
-
-    var vs = p.last.v / p.median - 1;
-    var last = el("div", "tk-last");
-    last.appendChild(document.createTextNode("LAST "));
-    last.appendChild(el("q", null, p.last.t));
-    last.appendChild(document.createTextNode(" " + compact(p.last.v) + " "));
-    last.appendChild(el("span", "tk-chg " + (vs >= 0 ? "up" : "down"),
-        (vs >= 0 ? "▲ " : "▼ ") + Math.abs(vs * 100).toFixed(0) + "% VS MEDIAN"));
-    card.appendChild(last);
-
+    card.appendChild(el("div", "tk-views", compact(p.views) + " views"));
     board.appendChild(card);
 });
 crt.appendChild(board);
-
-// movers
-var movers = el("div", "tk-movers");
-movers.appendChild(el("h3", null, "Top movers · all platforms"));
-var ol = el("ol");
-S.top.slice(0, 6).forEach(function(v, i) {
-    var li = el("li");
-    var a = el("a");
-    a.href = v.u;
-    a.target = "_blank";
-    a.rel = "noopener";
-    a.appendChild(el("span", null, String(i + 1).padStart(2, "0")));
-    a.appendChild(el("span", "tk-plat", PLATFORM_LABEL[v.p]));
-    a.appendChild(el("span", "tk-cap", v.t));
-    a.appendChild(el("span", null, compact(v.v)));
-    li.appendChild(a);
-    ol.appendChild(li);
-});
-movers.appendChild(ol);
-crt.appendChild(movers);
-
-var foot = el("div", "tk-foot");
-foot.appendChild(document.createTextNode("Followers " + stamp(S.updated) + " · videos TT/YT " + stamp(S.videosRead.tiktok) +
-    ", IG " + stamp(S.videosRead.instagram) + " · tap a quote to open the channel "));
-foot.appendChild(el("span", "tk-cursor"));
-crt.appendChild(foot);
 
 // ===== Charts ===============================================================
 //
