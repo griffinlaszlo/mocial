@@ -1,8 +1,7 @@
 /* ===== ticker ================================================================
-   The beige terminal on the desktop; opens the @griffinlaszlo exchange, a green
-   phosphor stock board for the channel: followers, views and every video's
-   numbers on TikTok, YouTube and Instagram (griffin-ticker.js, data in
-   griffinlaszlo-stats.js). */
+   The beige terminal on the desktop; opens the @griffinlaszlo exchange, a small
+   green phosphor stock board for the channel on TikTok, YouTube and Instagram
+   (griffin-ticker.js, data in griffinlaszlo-stats.js). */
 #ticker-icon-group {
     top: 181px;
     right: 223px;
@@ -35,26 +34,27 @@
 
 #ticker-window {
     display: none;
-    width: 760px;
+    width: 440px;
     max-width: calc(100vw - 16px);
-    left: 18vw;
-    top: 4vw;
+    left: 30vw;
+    top: 6vw;
     text-align: left;
 }
 
 /* The tube: one palette for the whole screen. Phosphor green is the ink,
-   amber marks a number that held, red one that fell. */
+   amber marks a count that held, red one that fell. */
 .tk-inner {
     --tk-glass: #03100a;
     --tk-glass-2: #062015;
     --tk-ink: #39ff88;
     --tk-ink-dim: #1f9c55;
     --tk-ink-faint: #0f4a2a;
+    --tk-bright: #d9ffe8;
     --tk-amber: #ffb83d;
     --tk-red: #ff5f56;
     --tk-font: 'VT323', 'W95FA', ui-monospace, monospace;
     background: #c0c0c0;
-    padding: 4px;
+    padding: 3px;
 }
 body.dark-mode .tk-inner {
     background: #a8a8a8;
@@ -63,15 +63,14 @@ body.dark-mode .tk-inner {
 .tk-crt {
     position: relative;
     overflow: hidden;
-    background:
-        radial-gradient(ellipse at 50% 40%, var(--tk-glass-2) 0%, var(--tk-glass) 70%);
+    background: radial-gradient(ellipse at 50% 40%, var(--tk-glass-2) 0%, var(--tk-glass) 70%);
     color: var(--tk-ink);
     font-family: var(--tk-font);
-    font-size: 20px;
+    font-size: 16px;
     line-height: 1.1;
     text-shadow: 0 0 6px rgba(57, 255, 136, 0.45);
-    box-shadow: inset -1px -1px #fff, inset 1px 1px #808080, inset 0 0 60px rgba(0, 0, 0, 0.85);
-    container-type: inline-size;
+    box-shadow: inset -1px -1px #fff, inset 1px 1px #808080, inset 0 0 50px rgba(0, 0, 0, 0.85);
+    font-variant-numeric: tabular-nums;
 }
 /* scanlines and a slow roll bar, over everything but never in the way */
 .tk-crt::before,
@@ -95,50 +94,49 @@ body.dark-mode .tk-inner {
     to   { transform: translateY(400%); }
 }
 
-/* ----- the tape: every quote rolling right to left ----- */
+/* ----- the tape ----- */
 .tk-tape {
     overflow: hidden;
     white-space: nowrap;
     border-bottom: 1px solid var(--tk-ink-faint);
     background: rgba(57, 255, 136, 0.06);
-    padding: 4px 0;
+    padding: 2px 0;
 }
 .tk-tape-track {
     display: inline-flex;
-    animation: tk-tape 38s linear infinite;
+    animation: tk-tape 26s linear infinite;
 }
 .tk-tape:hover .tk-tape-track {
     animation-play-state: paused;
 }
 .tk-tape-item {
-    padding: 0 18px;
-    font-variant-numeric: tabular-nums;
+    padding: 0 12px;
 }
 .tk-tape-item b {
     font-weight: normal;
-    color: #b6ffd2;
+    color: var(--tk-bright);
 }
 @keyframes tk-tape {
     from { transform: translateX(0); }
     to   { transform: translateX(-50%); }
 }
 
-/* ----- header: the porthole, the handle, the total ----- */
+/* ----- header: photo, handle, total ----- */
 .tk-head {
     display: grid;
     grid-template-columns: auto 1fr auto;
-    gap: 16px;
+    gap: 10px;
     align-items: center;
-    padding: 14px 16px 10px;
+    padding: 8px 10px;
 }
 .tk-porthole {
     position: relative;
-    width: 84px;
-    height: 84px;
+    width: 44px;
+    height: 44px;
     border-radius: 50%;
-    padding: 3px;
+    padding: 2px;
     background: conic-gradient(from 200deg, #6b6b6b, #e6e6e6, #6b6b6b, #e6e6e6, #6b6b6b);
-    box-shadow: 0 0 0 2px #000, 0 0 18px rgba(57, 255, 136, 0.5);
+    box-shadow: 0 0 0 1px #000, 0 0 12px rgba(57, 255, 136, 0.45);
 }
 #ticker-window .popup-inner-wrapper img.tk-avatar {
     width: 100%;
@@ -151,7 +149,7 @@ body.dark-mode .tk-inner {
 .tk-porthole::after {
     content: "";
     position: absolute;
-    inset: 3px;
+    inset: 2px;
     border-radius: 50%;
     background:
         repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.18) 0 1px, transparent 1px 3px),
@@ -159,29 +157,23 @@ body.dark-mode .tk-inner {
     pointer-events: none;
 }
 .tk-handle {
-    font-size: 34px;
-    color: #d9ffe8;
-    letter-spacing: 0.5px;
-}
-.tk-sub,
-.tk-label {
-    color: var(--tk-ink-dim);
-    font-size: 16px;
-    letter-spacing: 1.5px;
-    text-transform: uppercase;
+    font-size: 24px;
+    color: var(--tk-bright);
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
 }
 .tk-total {
     text-align: right;
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
 }
 .tk-big {
-    font-size: 46px;
+    font-size: 30px;
     line-height: 1;
-    color: #d9ffe8;
-    font-variant-numeric: tabular-nums;
-}
-.tk-chg {
-    font-size: 17px;
-    font-variant-numeric: tabular-nums;
+    color: var(--tk-bright);
 }
 .tk-chg.up   { color: var(--tk-ink); }
 .tk-chg.down { color: var(--tk-red); text-shadow: 0 0 6px rgba(255, 95, 86, 0.45); }
@@ -190,16 +182,16 @@ body.dark-mode .tk-inner {
 /* ----- the board: one quote per platform ----- */
 .tk-board {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 10px;
-    padding: 0 16px 12px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    padding: 0 10px 10px;
 }
 .tk-card {
     display: grid;
-    gap: 4px;
+    gap: 2px;
     align-content: start;
     min-width: 0;
-    padding: 10px 10px 8px;
+    padding: 6px 7px;
     border: 1px solid var(--tk-ink-faint);
     background: rgba(57, 255, 136, 0.03);
     color: inherit;
@@ -215,113 +207,31 @@ body.dark-mode .tk-inner {
 .tk-card-top {
     display: flex;
     justify-content: space-between;
-    gap: 8px;
+    gap: 4px;
 }
-.tk-sym {
-    color: #b6ffd2;
-}
-.tk-name {
-    color: var(--tk-ink-dim);
-    letter-spacing: 1.5px;
-}
-.tk-price {
-    font-size: 38px;
-    line-height: 1;
-    color: #d9ffe8;
-    font-variant-numeric: tabular-nums;
-}
-.tk-price small {
-    font-size: 16px;
+.tk-name,
+.tk-views {
     color: var(--tk-ink-dim);
     letter-spacing: 1px;
-    margin-left: 4px;
+}
+.tk-price {
+    font-size: 28px;
+    line-height: 1;
+    color: var(--tk-bright);
 }
 .tk-chart {
     width: 100%;
-    height: 72px;
+    height: 40px;
     display: block;
-    margin: 4px 0 2px;
-}
-.tk-stats {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 0 10px;
-    margin: 0;
-    font-size: 17px;
-    font-variant-numeric: tabular-nums;
-}
-.tk-stats dt {
-    color: var(--tk-ink-dim);
-}
-.tk-stats dd {
-    margin: 0;
-    text-align: right;
-}
-.tk-last {
-    border-top: 1px dashed var(--tk-ink-faint);
-    padding-top: 5px;
-    margin-top: 2px;
-    font-size: 16px;
-    overflow-wrap: anywhere;
-}
-.tk-last q {
-    color: #d9ffe8;
-}
-
-/* ----- movers: the biggest videos anywhere ----- */
-.tk-movers {
-    padding: 0 16px 10px;
-}
-.tk-movers h3 {
-    margin: 0 0 4px;
-    font-weight: normal;
-    font-size: 16px;
-    color: var(--tk-ink-dim);
-    letter-spacing: 1.5px;
-    text-transform: uppercase;
-}
-.tk-movers ol {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    font-size: 18px;
-    font-variant-numeric: tabular-nums;
-}
-.tk-movers li a {
-    display: grid;
-    grid-template-columns: 2.2em 3.2em 1fr auto;
-    gap: 8px;
-    padding: 1px 4px;
-    color: inherit;
-    text-decoration: none;
-    cursor: url('cursor-pointer.png') 8 0, pointer;
-}
-.tk-movers li a:hover,
-.tk-movers li a:focus-visible {
-    background: var(--tk-ink);
-    color: var(--tk-glass);
-    text-shadow: none;
-    outline: none;
-}
-.tk-movers .tk-cap {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-}
-.tk-foot {
-    border-top: 1px solid var(--tk-ink-faint);
-    padding: 6px 16px 8px;
-    font-size: 15px;
-    color: var(--tk-ink-dim);
-    letter-spacing: 1px;
-    text-transform: uppercase;
+    margin: 2px 0;
 }
 .tk-cursor {
     display: inline-block;
-    width: 0.55em;
-    height: 0.9em;
+    width: 0.5em;
+    height: 0.85em;
+    margin-left: 4px;
     background: var(--tk-ink);
-    vertical-align: -0.1em;
+    vertical-align: -0.05em;
     animation: tk-blink 1s steps(1) infinite;
 }
 @keyframes tk-blink {
@@ -330,31 +240,20 @@ body.dark-mode .tk-inner {
 
 /* ----- boot: the screen warms up when the window opens ----- */
 .tk-crt.is-booting .tk-head,
-.tk-crt.is-booting .tk-board,
-.tk-crt.is-booting .tk-movers {
-    animation: tk-warm 0.9s ease-out both;
+.tk-crt.is-booting .tk-board {
+    animation: tk-warm 0.8s ease-out both;
 }
-.tk-crt.is-booting .tk-board  { animation-delay: 0.12s; }
-.tk-crt.is-booting .tk-movers { animation-delay: 0.24s; }
+.tk-crt.is-booting .tk-board { animation-delay: 0.1s; }
 @keyframes tk-warm {
     0%   { opacity: 0; filter: brightness(3) blur(2px); }
     40%  { opacity: 1; }
     100% { opacity: 1; filter: none; }
 }
 
-@media (max-width: 560px) {
-    .tk-head {
-        grid-template-columns: auto 1fr;
+@media (max-width: 420px) {
+    .tk-board {
+        grid-template-columns: 1fr;
     }
-    .tk-total {
-        grid-column: 1 / -1;
-        text-align: left;
-    }
-    .tk-handle { font-size: 28px; }
-    .tk-movers li a {
-        grid-template-columns: 2.2em 1fr auto;
-    }
-    .tk-movers .tk-plat { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -362,8 +261,7 @@ body.dark-mode .tk-inner {
     .tk-crt::after,
     .tk-cursor,
     .tk-crt.is-booting .tk-head,
-    .tk-crt.is-booting .tk-board,
-    .tk-crt.is-booting .tk-movers {
+    .tk-crt.is-booting .tk-board {
         animation: none;
     }
     .tk-tape {
