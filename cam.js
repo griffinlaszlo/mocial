@@ -1148,31 +1148,31 @@ if (FULL) {
 }
 
 // ===== Sample ================================================================
-// SAMPLE plays a random one-liner from the site's stems (N.W.A, Howl) and the
+// SAMPLE plays a random short one-liner from the site's stems (N.W.A, Location) and the
 // picture reacts to how loud it is: a little extra wobble, colour split and a
 // small punch-in. The settings themselves are never touched.
 
 var SAMPLES = [
-    ["stems/howl/line-03.mp3", "howl: fat cats say"],
-    ["stems/howl/line-04.mp3", "howl: i sound like howling monkey"],
-    ["stems/howl/line-05.mp3", "howl: but i'm a little mole"],
-    ["stems/howl/line-29.mp3", "howl: they call me alien"],
-    ["stems/howl/line-33.mp3", "howl: heat up the leche"],
-    ["stems/howl/line-35.mp3", "howl: pour it on my skin, baby"],
-    ["stems/howl/line-37.mp3", "howl: i am just an animal"],
-    ["stems/howl/line-38.mp3", "howl: so i'ma howl like mon"],
-    ["stems/howl/line-40.mp3", "howl: ee ee aha aha"],
-    ["stems/howl/line-41.mp3", "howl: oo-oo aha aha"],
-    ["stems/dre/line-01.mp3", "n.w.a: witness"],
-    ["stems/dre/line-02.mp3", "n.w.a: ice cube"],
-    ["stems/dre/line-04.mp3", "n.w.a: sawed off"],
-    ["stems/dre/line-26.mp3", "n.w.a: duck"],
-    ["stems/dre/line-30.mp3", "n.w.a: crazy"],
-    ["stems/dre/line-46.mp3", "n.w.a: automatic"],
     ["stems/dre/line-52.mp3", "n.w.a: villain"],
-    ["stems/dre/line-58.mp3", "n.w.a: compton"],
+    ["stems/dre/line-59.mp3", "n.w.a: eazy"],
+    ["stems/dre/line-46.mp3", "n.w.a: automatic"],
+    ["stems/dre/line-83.mp3", "n.w.a: dope"],
+    ["stems/dre/line-04.mp3", "n.w.a: sawed off"],
     ["stems/dre/line-61.mp3", "n.w.a: smother"],
-    ["stems/dre/line-83.mp3", "n.w.a: dope"]
+    ["stems/dre/line-51.mp3", "n.w.a: r-e-n"],
+    ["stems/location/what.mp3", "carti: what"],
+    ["stems/location/haha.mp3", "carti: hahaha"],
+    ["stems/location/fweh-1.mp3", "carti: fweh"],
+    ["stems/location/fweh-2.mp3", "carti: fweh"],
+    ["stems/location/fweh-3.mp3", "carti: fweh"],
+    ["stems/location/fweh-4.mp3", "carti: fweh"],
+    ["stems/location/fweh-5.mp3", "carti: fweh"],
+    ["stems/location/fweh-6.mp3", "carti: fweh"],
+    ["stems/location/fweh-7.mp3", "carti: fweh"],
+    ["stems/location/yuhh-1.mp3", "carti: yuhh"],
+    ["stems/location/yuhh-2.mp3", "carti: yuhh"],
+    ["stems/location/yuhh-3.mp3", "carti: yuhh"],
+    ["stems/location/yuhh-4.mp3", "carti: yuhh"]
 ];
 var sampleCtx = null, sampleAnalyser = null, sampleData = null;
 var sampleCache = {};
