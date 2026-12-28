@@ -1,0 +1,1 @@
+window.DECKS={"team": "decks/team.jpg", "face": "decks/face.jpg", "sky": "decks/sky.jpg", "oso": "decks/oso.jpg", "knuckles": "decks/knuckles.jpg", "pinkblue": "decks/pinkblue.jpg", "centipede": "decks/centipede.jpg", "polka": "decks/polka.jpg?v=8"};

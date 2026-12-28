@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Warm Leche walk-around</title>
+<style>
+  :root { --bg:#17131f; --card:rgba(34,28,46,.86); --line:#4a3f66; --ink:#f1ecf9; --dim:#b3abc7; --accent:#e6e04a; }
+  * { box-sizing:border-box; }
+  html, body { height:100%; margin:0; }
+  body { background:var(--bg); color:var(--ink); font:14px/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace; overflow:hidden; }
+  #stage { position:fixed; inset:0; }
+  #stage canvas { display:block; width:100%; height:100%; outline:none; touch-action:none; }
+  .top { position:fixed; top:12px; left:12px; right:12px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; pointer-events:none; }
+  .top > * { pointer-events:auto; }
+  h1 { margin:0 8px 0 0; font-size:14px; letter-spacing:.12em; text-transform:uppercase; color:var(--accent); background:var(--card); border:1px solid var(--line); border-radius:6px; padding:7px 12px; }
+  button { font:inherit; color:var(--ink); background:var(--card); border:1px solid var(--line); border-radius:6px; padding:7px 12px; cursor:pointer; }
+  button:hover { border-color:var(--accent); }
+  button[hidden] { display:none; }
+  button[aria-pressed="true"] { background:var(--accent); color:#17131f; border-color:var(--accent); }
+  #status { color:var(--dim); }
+  #hint { position:fixed; left:50%; bottom:70px; transform:translateX(-50%); background:var(--card); border:1px solid var(--line); border-radius:8px; padding:9px 16px; text-align:center; color:var(--dim); transition:opacity .6s; max-width:92vw; }
+  #hint b { color:var(--ink); }
+  #hint.seen { opacity:.0; pointer-events:none; }
+  .moves { position:fixed; left:14px; bottom:14px; right:190px; display:flex; flex-wrap:wrap; gap:8px; }
+  .pad { position:fixed; right:14px; bottom:14px; display:grid; grid-template-columns:repeat(3, 46px); grid-template-rows:repeat(2, 46px); gap:6px; }
+  .pad button { padding:0; font-size:18px; user-select:none; -webkit-user-select:none; touch-action:none; }
+  .pad .u { grid-column:2; grid-row:1; } .pad .l { grid-column:1; grid-row:2; } .pad .d { grid-column:2; grid-row:2; } .pad .r { grid-column:3; grid-row:2; }
+  /* phones and tablets: bigger touch targets, moves in one swipeable row above the arrows, clear of notches */
+  @media (pointer: coarse) {
+    html, body { height:100dvh; overscroll-behavior:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+    button { padding:10px 14px; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+    button:hover { border-color:var(--line); }
+    .top { top:calc(10px + env(safe-area-inset-top)); left:calc(10px + env(safe-area-inset-left)); right:calc(10px + env(safe-area-inset-right)); gap:6px; }
+    .pad { right:calc(14px + env(safe-area-inset-right)); bottom:calc(14px + env(safe-area-inset-bottom)); grid-template-columns:repeat(3, 62px); grid-template-rows:repeat(2, 62px); gap:8px; }
+    .pad button { font-size:24px; border-radius:10px; }
+    .moves { left:0; right:0; bottom:calc(164px + env(safe-area-inset-bottom)); padding:0 calc(12px + env(safe-area-inset-right)) 0 calc(12px + env(safe-area-inset-left)); flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+    .moves::-webkit-scrollbar { display:none; }
+    .moves button { flex:none; }
+    #hint { bottom:calc(220px + env(safe-area-inset-bottom)); width:max-content; }
+  }
+  @media (pointer: coarse) and (orientation: landscape) {
+    .moves { right:230px; bottom:calc(14px + env(safe-area-inset-bottom)); }
+    #hint { bottom:calc(74px + env(safe-area-inset-bottom)); }
+  }
+  #deckpick { position:fixed; right:14px; top:60px; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:10px; display:grid; grid-template-columns:auto 120px auto; gap:6px 8px; align-items:center; justify-items:center; }
+  #deckpick[hidden] { display:none; }
+  #dkview { width:120px; height:190px; }
+  #dkname { grid-column:1 / 4; color:var(--dim); }
+  #dkchoose { grid-column:1 / 4; width:100%; }
+  @media (pointer: coarse) { #deckpick { top:calc(108px + env(safe-area-inset-top)); right:calc(10px + env(safe-area-inset-right)); } }
+  #hint { pointer-events:none; }   /* never block the buttons underneath */
+</style>
+<link rel="stylesheet" href="ui.css">
+</head>
+<body>
+<div id="stage"></div>
+<div class="top">
+  <h1>Warm Leche</h1>
+  <button data-char="behrad" aria-pressed="false">Behrad</button>
+  <button data-char="gross" aria-pressed="false">Gross</button>
+  <button data-char="taber_hoodie" aria-pressed="false">Taber</button>
+<button data-char="taber_vest" aria-pressed="false">Taber (vest)</button>
+  <button data-char="manny_hoodie" aria-pressed="false">Manny</button>
+  <button data-char="manny_coat" aria-pressed="false">Manny (coat)</button>
+  <span id="status"></span>
+</div>
+<div class="moves">
+  <button id="cam" aria-pressed="false">Front view</button>
+  <button id="run" aria-pressed="false" hidden>Run</button>
+  <button id="skate" aria-pressed="false" hidden>Skate</button>
+  <button id="ollie" hidden>Ollie</button>
+<button id="kickflip" hidden>Kickflip</button>
+  <button id="deckbtn" hidden>Deck</button>
+  <button id="frisbee" hidden>Frisbee</button>
+  <button id="golf" hidden>Golf</button>
+  <button id="jump" hidden>Jump</button>
+  <button id="smoke" aria-pressed="false" hidden>Smoke</button>
+  <button id="sing" aria-pressed="false" hidden>Sing</button>
+  <button id="landing" hidden>Landing</button>
+</div>
+<div id="deckpick" hidden>
+  <button id="dkprev" aria-label="Previous deck">&#9664;</button>
+  <div id="dkview"></div>
+  <button id="dknext" aria-label="Next deck">&#9654;</button>
+  <div id="dkname"></div>
+  <button id="dkchoose">Choose</button>
+</div>
+<div id="hint">Click the scene, then: <b>arrow keys</b> walk and turn<br><span id="hintmoves"></span><b>Drag</b> to move the camera &middot; <b>scroll</b> to zoom &middot; <b>C</b> front view</div>
+<div class="pad" aria-label="On-screen controls">
+  <button class="u" data-key="up" aria-label="Walk forward">&uarr;</button>
+  <button class="l" data-key="left" aria-label="Turn left">&larr;</button>
+  <button class="d" data-key="down" aria-label="Back up">&darr;</button>
+  <button class="r" data-key="right" aria-label="Turn right">&rarr;</button>
+</div>
+<script src="behrad.js"></script>
+<script src="gross.js"></script>
+<script src="taber_hoodie.js"></script><script src="taber_vest.js"></script>
+<script src="manny_hoodie.js"></script>
+<script src="manny_coat.js"></script>
+<script src="props.js"></script>
+<script src="taber_hoodie_idle.js"></script>
+<script src="behrad_ollie.js"></script>
+<script src="decks.js"></script><script src="vespa_model.js"></script><script src="gross_sit.js"></script><script src="arcade_model.js"></script><script src="arcade_play.js"></script><script src="backyard_assets.js"></script><script src="backyard_studio.js"></script><script src="backyard_coop.js"></script><script src="backyard_barn.js"></script><script src="backyard_house.js"></script><script src="backyard_patio.js"></script><script src="backyard_chair.js"></script><script src="studio_inside.js"></script><script src="studio_sofa.js"></script><script src="studio_ctable.js"></script><script src="studio_desk.js"></script><script src="studio_gchair.js"></script><script src="studio_rack.js"></script><script src="studio_pouf.js"></script><script src="studio_grack.js"></script><script src="studio_piano.js"></script><script src="studio_mello.js"></script><script src="studio_rhodes.js"></script><script src="studio_drums.js"></script><script src="studio_mixer.js"></script><script src="studio_lamp.js"></script><script src="studio_lantern.js"></script><script src="studio_remote.js"></script><script src="studio_amp.js"></script><script src="studio_hbass.js"></script><script src="studio_speakers.js"></script><script src="dylan_npc.js"></script><script src="behrad_stairs.js"></script><script src="backyard_pool.js"></script><script src="oso_dog.js"></script><script src="smoke2_behrad.js"></script><script src="smoke2_taber.js"></script><script src="vape_model.js"></script><script src="backyard_props.js"></script>
+<script src="skate_model.js"></script>
+<script src="app.js"></script>
+<script src="ui.js"></script>
+<script src="drum_play.js"></script>
+<script src="studio_door.js"></script>
+</body>
+</html>

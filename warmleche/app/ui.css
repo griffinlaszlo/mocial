@@ -1,0 +1,82 @@
+/* UI clean-up layer (ui.js rearranges the existing buttons; app.js still finds them by id / data-char) */
+.top { flex-wrap:nowrap; }
+.top #status { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.menubtn::after { content:" \25BE"; color:var(--dim); }
+.menubtn[aria-expanded="true"] { border-color:var(--accent); }
+.menubtn.on { border-color:var(--accent); color:var(--accent); }
+#helpbtn { width:36px; padding-left:0; padding-right:0; text-align:center; font-weight:700; }
+.pop { position:fixed; z-index:30; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:8px; display:flex; flex-direction:column; gap:6px; max-width:calc(100vw - 20px); max-height:calc(100dvh - 20px); overflow:auto; backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); }
+.pop[hidden] { display:none; }
+.pop .row { display:flex; gap:6px; align-items:center; }
+.pop .who { width:64px; color:var(--dim); padding-left:4px; }
+.pop .row button { flex:1; white-space:nowrap; }
+#actpanel { min-width:150px; }
+#actpanel button { text-align:left; }
+#helppanel { left:50%; top:50%; transform:translate(-50%,-50%); width:min(440px, calc(100vw - 24px)); padding:14px 16px 16px; gap:10px; color:var(--dim); z-index:35; }
+#helppanel h2 { margin:0; font-size:14px; letter-spacing:.12em; text-transform:uppercase; color:var(--accent); display:flex; justify-content:space-between; align-items:center; }
+#helppanel dl { margin:0; display:grid; grid-template-columns:auto 1fr; gap:8px 14px; }
+#helppanel dt { color:var(--ink); }
+#helppanel dd { margin:0; }
+#helppanel b { color:var(--ink); }
+#hint { line-height:1.6; }
+#hint .tc, #helppanel .tc { display:none; }
+@media (pointer: coarse) {
+  #hint .kb, #helppanel .kb { display:none; }
+  #hint .tc, #helppanel .tc { display:inline; }
+  #helpbtn { width:44px; }
+}
+.top > * { white-space:nowrap; flex:none; }
+.top h1 { margin-right:0; }
+#charbtn { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+#cam { margin-left:auto; }
+@media (max-width: 480px) {
+  .top h1 { display:none; }
+  .top button { padding-left:10px; padding-right:10px; }
+}
+
+/* character picker: laid out exactly like #deckpick */
+#charpick { display:grid; grid-template-columns:auto 120px auto; gap:6px 8px; align-items:center; justify-items:center; padding:10px; overflow:visible; }
+#charpick[hidden] { display:none; }
+#chview { width:120px; height:190px; background-size:4320px 380px; background-repeat:no-repeat; background-color:#221c2e; border-radius:6px; }
+#chname { grid-column:1 / 4; color:var(--dim); }
+#chchoose { grid-column:1 / 4; width:100%; }
+
+/* action select screen (2026-11-26): real objects floating in a ring on a compact disc */
+#actwheel { position:fixed; inset:0; z-index:45; display:flex; align-items:center; justify-content:center; background:rgba(6,8,16,.22); }
+#actwheel[hidden] { display:none; }
+.aw-panel { --s:min(80vw, 58dvh, 420px); position:relative; width:var(--s); aspect-ratio:1; border-radius:50%; filter:drop-shadow(0 18px 40px rgba(0,0,0,.45)); }
+/* the disc: rainbow sheen on silver, slowly turning; the centre hole is really see-through */
+.aw-panel::before { content:""; position:absolute; inset:0; border-radius:50%; opacity:.93;
+  background:
+    repeating-radial-gradient(circle, rgba(255,255,255,0) 0 3px, rgba(255,255,255,.10) 3px 4px),
+    conic-gradient(from 0deg, #d5d8e0, #f7f8fb 6%, #ffd0e2 11%, #cfe6ff 16%, #d4ffdd 21%, #fff5c4 26%, #e9ebf1 31%, #c9cdd8 42%, #f7f8fb 50%, #cdd9ff 56%, #ffd6f1 61%, #d6ffe9 66%, #fff1c9 71%, #e9ebf1 76%, #c9cdd8 90%, #d5d8e0);
+  -webkit-mask:radial-gradient(circle, transparent 0 6.6%, #000 7%); mask:radial-gradient(circle, transparent 0 6.6%, #000 7%);
+  animation:awspin 26s linear infinite; }
+/* clear plastic hub, stacking ring and rim: these do not turn */
+.aw-panel::after { content:""; position:absolute; inset:0; border-radius:50%; pointer-events:none;
+  background:radial-gradient(circle, transparent 0 6.6%, rgba(120,126,140,.9) 6.6% 7.2%, rgba(236,238,244,.72) 7.2% 14.2%, rgba(150,156,170,.8) 14.2% 14.7%, rgba(246,247,250,.5) 14.7% 17.5%, rgba(160,166,180,.55) 17.5% 17.9%, transparent 17.9% 68.6%, rgba(255,255,255,.55) 68.6% 69.2%, rgba(214,217,226,.5) 69.2% 70.7%, transparent 70.7%);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.7), inset 0 0 0 3px rgba(150,156,170,.35); }
+.aw-item { position:absolute; z-index:1; transform:translate(-50%,-50%); display:flex; flex-direction:column; align-items:center; gap:2px; padding:3px 5px; background:none; border:0; border-radius:12px; cursor:pointer; color:#fff; font-weight:700; font-size:12px; letter-spacing:.08em; -webkit-tap-highlight-color:transparent; }
+.aw-item span { background:rgba(18,20,34,.82); border-radius:999px; padding:3px 10px 3px 11px; }
+.aw-float { display:flex; align-items:center; justify-content:center; width:112px; height:104px; animation:awbob 3.6s ease-in-out infinite; }
+.aw-ico { max-width:112px; max-height:100px; filter:drop-shadow(0 9px 6px rgba(0,0,0,.4)); transition:transform .14s; user-select:none; -webkit-user-drag:none; }
+.aw-char { max-height:104px; }
+.aw-char.aw-jump { transform:translateY(-8px) rotate(-6deg); }
+.aw-item.on span { color:#ffd76a; }
+.aw-item.sel span, .aw-item:focus-visible span { background:#1f5fd0; color:#fff; }
+.aw-item:focus-visible { outline:none; }
+.aw-item.sel .aw-ico { transform:scale(1.14); }
+.aw-item.sel .aw-char.aw-jump { transform:translateY(-8px) rotate(-6deg) scale(1.14); }
+@keyframes awbob { 0%,100% { transform:translateY(-5px) rotate(-1.5deg); } 50% { transform:translateY(6px) rotate(1.5deg); } }
+@keyframes awspin { to { transform:rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .aw-float, .aw-panel::before { animation:none; } }
+@media (max-width:520px), (max-height:520px) { .aw-item { font-size:11px; } .aw-item span { padding:2px 8px; } .aw-float { width:78px; height:72px; } .aw-ico { max-width:78px; max-height:70px; } .aw-char { max-height:72px; } }
+/* joystick (2026-11-26, restyled after the user's reference): dark round pad cut into four segments with an arrow on each, a sunken well in the middle, and a grey ball that the thumb drags */
+#joy { display:none; position:fixed; right:calc(20px + env(safe-area-inset-right)); bottom:calc(20px + env(safe-area-inset-bottom)); width:136px; height:136px; border-radius:50%; background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 200 200%22%3E%3Ccircle cx=%22100%22 cy=%22100%22 r=%2298%22 fill=%22%234a4a4a%22/%3E%3Cg stroke=%22%23333%22 stroke-width=%222.5%22%3E%3Cline x1=%2231%22 y1=%2231%22 x2=%2262%22 y2=%2262%22/%3E%3Cline x1=%22169%22 y1=%2231%22 x2=%22138%22 y2=%2262%22/%3E%3Cline x1=%2231%22 y1=%22169%22 x2=%2262%22 y2=%22138%22/%3E%3Cline x1=%22169%22 y1=%22169%22 x2=%22138%22 y2=%22138%22/%3E%3C/g%3E%3Ccircle cx=%22100%22 cy=%22100%22 r=%2252%22 fill=%22%233a3a3a%22/%3E%3Ccircle cx=%22100%22 cy=%22100%22 r=%2240%22 fill=%22%232f2f2f%22/%3E%3Ccircle cx=%22100%22 cy=%22100%22 r=%2230%22 fill=%22%233d3d3d%22/%3E%3Cg fill=%22%23e6e6e6%22 stroke=%22%23e6e6e6%22 stroke-width=%223%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M100 20 L109 32 L91 32 Z%22/%3E%3Cpath d=%22M100 180 L109 168 L91 168 Z%22/%3E%3Cpath d=%22M20 100 L32 91 L32 109 Z%22/%3E%3Cpath d=%22M180 100 L168 91 L168 109 Z%22/%3E%3C/g%3E%3C/svg%3E") center/100% 100% no-repeat; opacity:.92; filter:drop-shadow(0 3px 6px rgba(0,0,0,.45)); z-index:20; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+#joyknob { position:absolute; left:50%; top:50%; width:62px; height:62px; margin:-31px 0 0 -31px; border-radius:50%; background:radial-gradient(circle at 38% 32%, #bdbdbd, #a4a4a4 60%, #8f8f8f); border:2px solid #262626; box-shadow:0 3px 5px rgba(0,0,0,.5); pointer-events:none; }
+#joy.on #joyknob { background:radial-gradient(circle at 38% 32%, #d2d2d2, #b5b5b5 60%, #9c9c9c); }
+body.joyon #joy { display:block; }
+body.joyon .pad { display:none; }
+
+/* Skate lives in the action menu only (user 2026-11-26: no duplicate in the bottom row). The button stays in the page for app.js; it is just not shown. */
+.moves #skate { display:none; }

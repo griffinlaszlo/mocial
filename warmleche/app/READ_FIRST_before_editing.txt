@@ -1,0 +1,522 @@
+WARM LECHE WALK-AROUND - READ THIS BEFORE CHANGING ANYTHING
+
+This page is edited from several different chats. No chat holds the only copy of the source.
+
+HOW TO MAKE A CHANGE
+1. Always start from the files that are live right now: read app.js and index.html from this
+   artifact and change those. Never rebuild or republish from a copy kept from an earlier
+   point in a chat, even your own - another chat may have published since.
+2. app.js is the built (minified) bundle. Changes are made by patching it directly.
+3. Publish with the live version as base_version. If the publish reports a conflict,
+   re-read the live files and apply the change again.
+4. Add one line to WHAT IS IN HERE below when you add a feature.
+
+DO NOT ADD (user's instruction, 2026-11-19)
+The user's friend's character (brown dress, the "friend" model) has her own separate page, "B Walk Around".
+She must NOT appear in this Warm Leche walk-around: no friend.js, no button, no model. Band characters only.
+
+WHAT IS IN HERE (features patched into app.js)
+- Characters: Behrad, Gross, Taber (hoodie), Manny (hoodie), Manny (coat); drop-in landing on select
+- Moves: walk, run, idle, skate (ride/push), ollie, frisbee, golf, jump, smoke, sing, landing
+- Night scene lit by old lantern posts, stars, lamp-lit floor and accessories
+- Accessory cut-outs as landmarks (props/), randomised each load
+- Skate decks (decks/), deck selector, held-board idle pose
+- Golf: driver in the hands (club follows the lead arm), ball that is hit, rises and bursts into a
+  firework 1.5 s later with a colour that changes each hit (GOLFCAL / GOLFUP / GPOSE / GFGO / GFUP)
+- An alternative golf swing (Unreal drive from Desktop/Low Poly/golf.zip) was tried and removed at the
+  user's request. app.js still supports it: a golf2.js that pushes "golf" clips into EXTRA_CLIPS and
+  sets window.GOLF2={t: impact time}. Without that file the Mixamo swing plays, as now
+- Smoking is the Mixamo "smoking" clip only. A retargeted Unreal smoking animation (smoke2.js, from
+  Desktop/Low Poly/anim-ue4-smoking-01.zip) was tried and removed at the user's request
+- Lamps: the boxy lantern posts are in use. app.js also accepts a lamp_model.js (window.LAMP) to swap in a
+  mesh lamp; the one built from lamplight_elegance.zip was tried and removed at the user's request
+- Extra rides in the deck picker: "hover" (hover_model.js, window.HOVER, shape from hooverbrdplus.fbx with our
+  pink, glowing discs underneath) for everyone, and "vespa" (vespa_model.js, window.VESPA, from vespa_fbx.zip) for Gross only.
+  On the scooter Gross plays the "sit" clip (gross_sit.js, from Gross Vespa Sitting.fbx), is lifted onto the
+  seat (VSL/VSZ), hands go to the bars by IK (IKARM, window.__vsh), no ollie; the two wheels are separate meshes (VESPA.w) that spin with speed. DKMODE(k) switches the models
+- Frisbee: during the "frisbee" clip (Taber) a Lechita disc (props/frisbee.png on a flat disc) sits in the
+  right hand, is released at FZR=1.36 s and glides away (FZ / FZS / FZUP)
+- Taber (vest) is back in (taber_vest.js). Mesh and skeleton come from his own Mixamo file
+  (Taber Vest Golf Drive.fbx, v6 model) with the armhole skin weights corrected so the vest trim follows the
+  torso (tvfix.py logic: vest-coloured vertices lose arm weights, hand-over to the arm 2-7.5 cm out in the
+  sleeve). Only his golf clip is his own; walk, idle, run, landing, both skate clips and frisbee are hoodie
+  Taber's Mixamo clips played on his skeleton until vest-specific downloads exist
+- Arcade cabinet: arcade_model.js (window.ARCADE: mesh from Desktop/Low Poly/arcade_game_lp_glb.zip, 1024px
+  texture rebuilt from the user's own "MU STAR" arcade designs: blue body, side art, marquee, star control
+  panel, pink coin door). Exactly one, at a fixed spot (2.6, 6.4) facing the spawn point, added to Ei before the
+  accessories so they and the lamps keep clear. The screen panel is its own mesh (ARCADE.si, material ARS) and
+  cycles through the designs' four colours (ARC) every 0.7 s
+- Kickflip (Behrad only; Kickflip button / X while skating): KFGO starts his ollie and KFSTEP rolls the board
+  one full turn about its long axis between take-off and landing (timing from OLLIE_META t0/t1, tunable via
+  window.__kf). A front-foot flick was tried and removed at the user's request. Based on the user's kickflip reference recording (feet + board only, no skeleton)
+- Skateboard shape: deck, trucks and wheels come from skate_model.js (window.SKATE), built from the
+  skateboard FBX in Desktop/Low Poly; DKMAKE falls back to the old drawn board if it is missing
+- Deck picker swings left and right on the art side only
+- Mobile layout and on-screen controls
+
+WHERE THE SOURCE FILES ARE ON THE MAC
+Desktop/Low Poly/1 Walk-around (in use)/ has each character's model, Mixamo upload, stills and
+Mixamo clips, plus the accessory cut-outs and skate deck art. See the read-me at the top of the
+Low Poly folder. Older versions are in "5 Archive (old versions)".
+
+2026-11-18 (later): ARCADE moved to the edge (x=9, z=34, faces the centre; keep-clear radius 4 in Ei so no lamp/prop lands on it).
+A soft light shaft + twinkling sparkles + drifting mist sits over it: built in the arcade block of app.js, animated by ARFX(t)
+(called each frame next to the ARS screen-colour line). arcade_model.js texture is now 2048px and built from the user's own
+"MU-STAR-arcade-textures" set (left/right side, back, marquee, speakers, control deck, star fascia, apron, kick panel).
+Do not replace arcade_model.js or remove ARFX without the user asking.
+
+2026-11-18 (evening): PLAYABLE ARCADE. arcade_play.js (loaded after arcade_model.js) shows a "PLAY ARCADE [E]" prompt when the player is
+within 2.6 m of the cabinet (app.js calls window.ARCNEAR(distance) from ARFX each frame), then a full-screen menu and the chosen game
+in an iframe. Games are the user's own self-contained pages, copied unchanged: games/howl.html, games/palm-panic.html, games/spider-web.html, games/kitty-clouds.html.
+To add a game: put its html in games/ and add a line to GAMES in arcade_play.js. The user said NO to the Wave to Come surf game.
+2026-11-30: added games/warm-leche-underground.html (the user's NES-style platformer "Warm Leche Underground", copied unchanged from its own artifact, with thumb games/thumbs/warm-leche-underground.jpg) as the fifth GAMES entry. Its source of truth is that separate artifact; to update it here, copy the new html over this file.
+2026-11-30 (later): Palm Panic removed from the arcade menu at the user's request (its GAMES line is gone). games/palm-panic.html and its thumb are still in the artifact, unused; do not re-add it to GAMES unless the user asks.
+
+2026-11-18 (night): skate speed rx 3.3 -> 5.6 (skateboard + hoverboard), Gross's scooter 5.4 -> 6.4. User asked for faster skating.
+
+2026-11-18 (night): scattered accessories halved, 4 of each -> 2 of each (22 instead of 44). User asked for fewer.
+
+2026-11-18 (night): arcade cabinet is solid. ARBLK() (defined in the arcade block, called right after the position clamp in the move code)
+pushes the player out of the cabinet footprint (+0.34 m). Sparkles over the arcade are now fixed-pixel size so they don't balloon near the camera.
+
+2026-11-18 (night): UI CLEAN-UP. ui.js + ui.css (loaded last in index.html) rearrange the existing buttons without changing them:
+- the six [data-char] buttons are kept in a hidden holder; #charbtn opens #charpick, built like the deck picker (arrows, full 360 turning preview, name, Choose), which clicks the matching [data-char] button. Previews are 36-frame full-turn sprite strips in chars/<name>.webp (240x380 per frame), captured from the walk-around: a NEW CHARACTER NEEDS A STRIP there and a line in CH in ui.js;
+- Run, Skate, Actions stay in .moves; Golf/Frisbee/Jump/Landing/Smoke/Sing sit in #actpanel; Ollie/Kickflip/Deck appear in the row while skating;
+- #cam ("Front view") and a "?" help button sit top right; #hint is a 3-line first-run tip; the full key list (#hintmoves, still filled by app.js) is in #helppanel.
+app.js still finds every button by id / data-char, so keep those ids. New buttons added to index.html show up in the .moves row unless ui.js is told to file them.
+
+2026-11-19: SECOND PLACE, "BACKYARD" (FLAT LAYOUT STAGE). In app.js, just before `var wt=new At`, every lamp-world object is parked in the
+group WAG and the backyard is built in WBG out of plain boxes/cylinders with yellow name labels (coop, studio + patio + 3 lanterns,
+hedges, cypress, palms, pepper trees, second house). window.WORLD(0|1) switches place (also resets position, fog and sky colour);
+WBLK() is the backyard's bounds + solid boxes (list WSOL); WSX() points the four lamp lights at the house lanterns. The top-bar
+"Place" button (#placebtn, in ui.js) calls it. Stand-ins are meant to be replaced by generated models once the user approves the space.
+
+Backyard building is TWO ROOMS side by side (user's correction, he wants this part right): on the left the STUDIO under a low shallow roof, on the right a SECOND ROOM under a taller vaulted gable whose gable wall (with the vent) rises above the studio roof on the coop side; one continuous front eave; patio, sliders and the three lanterns are on the studio. Layout is checked against stills pulled from the user's video (Low Poly/4 References/Backyard (video stills)).
+Backyard also has a BARN stand-in on the left of the lawn (tall gable facing the lawn + lean-to), from a second clip the user sent; its exact position is a guess awaiting the user's confirmation.
+Backyard coop (user's correction): about head height all the way across (1.8 m, roof to 1.92) and 8.5 m long. Barn approved as placed.
+2026-11-19 (later): BACKYARD DRESSED WITH THE FREE PARTS. backyard_assets.js (window.BACKYARD) holds cut-outs keyed out of the user's
+day still (cypress x2, pepper tree, hedge wall, bougainvillea bush, shrub) and the tall palm from his palm_tree_pack_lowpoly.glb
+(PALMLOW3: trunk, base, fronds). In app.js they are placed as crossed planes (trees), flat panels (hedges) and a mesh (palm); the hedge
+collision boxes are still there but invisible. Also: turf texture with seams, sandy path by the barn, painted hill backdrop, a second
+storey and two lit windows on the second house; the yellow layout labels are gone. STILL PLAIN BLOCKS (waiting on the user's go-ahead
+for Higgsfield 3D, 30 credits each): the studio building, the chicken coop, the barn, the patio chairs.
+Palm (user's choice): the tall palm and the far small one are CUT-OUTS of the fan palm from his own day still (BACKYARD.cut.palm), not the pack's 3D date palm, which he had swapped out.
+2026-11-19 (night): STUDIO BUILDING IS NOW THE HIGGSFIELD MODEL. backyard_studio.js (window.BY_STUDIO: p, uv, i, tex, x, z, solid boxes, lantern
+positions) is the 3D model generated from the user's approved still "D" plus a matching back view (multi_image_to_3d, 30 credits). app.js uses
+it when present and falls back to the plain two-room stand-in when the file is missing. Do not regenerate or reshape it without the user asking.
+Known flaws of the model: three patio chairs, not the still's four; the back wall has faint leftover slider shapes; roof is redder than the still.
+2026-11-19 (late): studio model REPLACED by a new generation from the user's final approved still (closed barn doors, longer second room, patio ending just past the second slider, 2+2 chairs, plain wall gap where the bougainvillea shrub stands). backyard_studio.js is that model. Earlier models (still D, and one with a lengthened room) are superseded.
+2026-11-19 (late): CHICKEN COOP IS NOW A HIGGSFIELD MODEL (backyard_coop.js, window.BY_COOP), from the user's approved still (version B with varied
+boulders) + back view, 30 credits. Higgsfield shredded the wire-mesh walls into broken shards, so three flat "cards" (K.cards: front, back, one end)
+carrying the mesh-and-posts picture rectified from the SAME approved stills sit just in front of those walls; roof, door, corner posts and boulders are
+the model's own. The model is stretched 1.2x in length (sx) so the coop is 7.2 m long at head height. Stand-in blocks are used if the file is missing.
+Coop bays lengthened 25% without regenerating (user asked): BY_COOP.stretch {x0,f} stretches only the mesh part, the door keeps its width; coop is now ~8.7 m long and still butts against the studio.
+User had the 25% bay stretch REVERTED: BY_COOP has no stretch field now (coop back to 7.2 m, joined to the studio). The stretch code path in app.js stays but is unused.
+
+--- Studio chairs (Nov 19) ---
+backyard_studio.js is the untouched Higgsfield studio model again (two chairs each side). A Blender cut that removed one
+chair was tried and reverted at the user's request: he does not want Blender edits to Higgsfield models, they leave artifacts.
+
+--- Barn model + "Ranch" name (Nov 19) ---
+backyard_barn.js (window.BY_BARN): Higgsfield barn model, exported untouched (length 19 m), placed at x 26, z -14, rotated 90 deg
+(rotation.y = ry) so its open front faces the lawn; replaces the block stand-in (which still runs if the file is missing).
+"lan" adds one lamp glow + the 4th point light over the main doorway. Do NOT edit this mesh in Blender (user's rule).
+The second place is now called "Ranch" in the UI (ui.js). Internal names (WORLD, BY_*, backyard_*.js) are unchanged.
+Barn "cards": BY_BARN.cards = flat quads drawn in the game on top of the model (in the model's own coordinates). One dark plank
+panel covers the small right-hand doorway, hiding a stray diagonal face in the Higgsfield mesh. User chose this over a rerender.
+Barn lamps: BY_BARN.lamps = [x,y,z,light intensity,glow size] in the model's own coordinates, one per modelled lamp (3).
+Each gets a glow sprite and its own point light (cloned from ix[0], child of the barn mesh). This replaced the earlier single
+"lan" entry; the 4th engine light (ix[3]) is unused at the Ranch again.
+
+--- Barn-front planting (Nov 19) ---
+backyard_assets.js gained 8 cut-outs (bf_pillar, bf_shrub, bf_pot1, bf_cone, bf_pot2, bf_climb, bf_corner, bf_boug), made as one
+Higgsfield sprite sheet from the user's barn clip. Placed in app.js (world B) along the barn front in the order they appear in
+the clip, plus the big magenta bougainvillea past the lean-to end. Each is two angled flat quads with an UNLIT material
+(MeshBasic) on purpose: lit crossed quads went black next to the barn lamps.
+
+--- Parked trucks (Nov 19) ---
+backyard_props.js (window.BY_PROPS, an array): two Higgsfield truck models, exported untouched. "orange" (5.6 m) is parked side-on
+in front of the barn's main doorway; "black" (4.9 m) is on the lawn in front of the studio's second room. Each entry is placed by
+its centre (cx,cz) and turned by ry; a solid box is added automatically. The material has a faint self-glow (emissive) so the
+lawn-facing sides are not black at night. No brand badges or plate numbers on purpose. Do NOT edit these meshes in Blender.
+
+--- Drivable trucks (Nov 19) ---
+At the Ranch, walking up to either truck shows a "DRIVE [E]" button (key E or tap); "GET OUT [E]" leaves it parked where it is.
+State: DRV (the truck being driven, or null) and WTR (all trucks) in the world-B block of app.js. While DRV is set the main
+loop uses car steering (turn rate scales with speed) and speed 9 forward / 3.5 reverse; the player group (wt) is hidden and the
+truck mesh follows wt. WBLK checks three points along the truck against WSOL; the truck's own solid box is removed while driving
+and re-added on exit. Headlight sprites + one light per truck are switched on only while driving. Switching place gets you out.
+Wheels do not spin (the trucks are single meshes) and no driver is shown - both are known and accepted for now.
+
+--- Nov 19 late: smoother picker, open Ranch, plates, time of day ---
+Character picker: chars/<name>.webp are now 72 frames in TWO ROWS of 36 (8640x760, 240x380 per frame); ui.js NF=72 and a 2D
+background-position; ui.css background-size 4320px 380px. A new character needs a strip in that layout.
+Open Ranch: walk/drive limits in world B are now x -75..75, z -75..18 (WPSH/WBLK, plus the main-loop clamp uses 80 when WLD).
+Lawn is 440 m, backdrop cylinder radius 210, camera far 520.
+Plates: BY_PROPS entries have "plate" (text) and "plates" ([x,y] per plate in the truck's own coordinates); app.js draws a blue
+and yellow plate on a canvas and adds it as a flat quad. orange = PRAY4RAIN, black = WL4EVR. Not part of the meshes.
+Time of day (Ranch only): DAYAPPLY() computes the real sun height over Los Angeles from the clock (no time-zone tables needed)
+and sets sky/fog colour, HEMI + ju light strength, lamp/lantern strength (LF), star opacity, the day/night backdrop texture
+(WBDT) and brightens night-baked unlit materials (DAYMATS). Re-run every minute and on place switch. Lamp world always stays
+night because its lamp-lit floor is painted in. Add ?hour=13.5 to the page address to preview a given LA clock hour.
+
+--- Sunset sky + plate fit (Nov 19 late) ---
+Ranch sky is now a painted dome (SKY, redrawn by SKYDRAW from DAYAPPLY each minute): 5-stop gradient keyed to sun height
+(SKYK table), sun disc + glow at the real sun bearing (west = -z, over the open lawn; east = +z behind the studio), and
+pixel clouds that catch coral/gold near the sun. Fog, HEMI and the sun light (ju) take their colours from the same palette.
+Plates: each "plates" entry is now [x,y,z,width,height], measured from the blank plate on each Higgsfield model, so the
+plate sits exactly on the model's own plate area.
+
+--- Ranch layout 2 tried and reverted (Nov 20) ---
+A re-layout from the user's aerial views (angled barn, small lawn, dirt lot, house/other-house blocks) was published and then
+reverted: the user said the spacing felt better before. The Ranch is the earlier layout again. Do not re-space it unasked.
+
+--- Pool, patio, dirt lot added to the earlier layout (Nov 20) ---
+Spacing unchanged. Turf now covers only the yard (world x -25.5..26, z -17..9.6); a dirt/gravel plane lies everywhere beyond.
+The covered patio stand-in is on the LEFT end of the house as you face its front from the lawn (world x -38..-26, z 6..11.5),
+per the user; the pool stand-in is BEHIND the patio, past its far end toward the back of the house (world x -53.5..-39.5, z 3.5..13.5; water is solid), per the user. Walk limit on that side raised to z 24. All plain blocks, to be replaced by models later.
+Pool platform: per the user the pool is on a raised platform two steps up. Stand-in is a 0.36 m platform with a step on the patio
+side; the whole platform is SOLID because the game has no heights (you cannot walk onto it yet).
+Jacuzzi: square spa stand-in in the pool's front-left corner (front = patio/steps side), two low divider walls at a right angle.
+Jacuzzi divider walls are flush with the water (user's correction).
+Pool area widened (Nov 20) from the user's close aerial: raised deck world x -56..-39.5, z -1..17.5 (solid), grey on the -z side,
+pale on the +z side; pool 11 x 6 m; jacuzzi 3 x 3 m at the patio end; block loungers, sofa, chairs, umbrellas; shrubs on 3 sides.
+Pool deck sides narrowed at the user's request: deck is now world z 2..14.5 (3.5 m grey side, 3 m pale side).
+House front (Nov 20, from the user's photos): turf now ends at world x -22.2; a pale gravel walkway (world x -24.8..-22.2,
+z -9..11.6, reaching the patio) runs between the turf and the house; the shrub border moved against the house wall as a planted
+bed with river-stone edging and a gap at a door added to the house block. The old shrub border at the turf edge is gone.
+Pepper trees moved to the left of the patio (world x -26.5,z 15.2 and x -20.5,z 16.6) so they no longer block the walkway or the view of the patio (user's request).
+House group shift (HDZ=-6 in app.js): the house block, its walkway and bed, the patio and the whole pool area are slid 6 m along -z (to the right as seen from the lawn) at the user's request. Coordinates quoted above for those are before this shift.
+House group also slid 4 m toward the barn (HDX=4); turf edge on that side moved in to world x -18.2 to match.
+
+--- House model (Nov 20) ---
+backyard_house.js (window.BY_HOUSE): Higgsfield model from the user's approved still "L2" (river stone, cream door panel, upper
+room; window + sliding door on the patio end), exported untouched at 13 m wide. It replaces the house block (the block still runs
+if the file is missing) and sits inside the HDX/HDZ-shifted group, front facing the lawn. Bed gap and door path were re-aligned
+to the model's door. Turf raised to y .03 and walkway to .045 to stop them flickering against the dirt. Do NOT edit the mesh in Blender.
+House fixes (Nov 20): BY_HOUSE.cards holds one flat panel over the upper room's front wall (two windows, mirrored from the model's
+own clean left window) hiding a stray dark shard in the Higgsfield mesh. Patio roof lowered to 2.44-2.6 m and extended so it
+tucks under the house eaves. Roof colour was NOT changed (that would mean repainting the model's texture).
+
+--- Ranch patio model (2026-11-20) ---
+The covered patio beside the house is now a Higgsfield model: backyard_patio.js (window.BY_PATIO), 3D job bbb12bca-047f-40c9-9701-7e1ca2ca3049, from the user's approved stills (front 38e91168-..., back 6732bc07-...). Exported 7.4 m long (size 7.4 x 2.58 x 3.4), placed in the house group (pre-shift x -27, z 6.05, sunk y -0.09 so the slab top is near ground level). app.js falls back to the old block stand-in if the file is missing. The hanging bulbs (5 glow sprites) and 2 night lights are added in the game from BY_PATIO.bulbs / .lights, NOT in the model. Posts and table are solid (BY_PATIO.posts / .table). Chairs and side table were left out of the model on purpose; the user may ask for a separate chair model later. Do not edit this model in Blender (user's rule).
+Patio update (same day): user said the patio roof attaches straight to the house (no posts on the house side) and should be wider. Done in the game only: BY_PATIO.z 4.9 slides the house-side post row inside the house wall (wall face is at about z 5.6 pre-shift), and BY_PATIO.sz 1.5 stretches the model away from the house (mesh scale.z). The model itself is untouched.
+Patio update 2: house-side posts pushed fully inside the wall (BY_PATIO.z 4.55, sz 1.6) after one poked out; hanging glass lanterns (dark frame, pale glass, white glow, from the user's 0:18 still) are built in app.js from BY_PATIO.bulbs. User notes the real ceiling has thick beams running from the house wall outward under the reed; the current model does not - that needs a new model, only on the user's go.
+Patio update 3: lanterns moved out toward the outer beam (BY_PATIO.bulbs z 2.4). The model has a 4th, out-of-line post (local x -2.15, z 2.6) that Higgsfield invented; it is part of the mesh (made solid) and the user has flagged it - to be fixed by a new model, not by cutting the mesh.
+Patio REBUILT (2026-11-20 evening): backyard_patio.js is now a second Higgsfield model, 3D job 31c96e24-f19f-46da-8ebc-cebfeebb96a9 (stills d194e248-... front, ccf5f0c5-... back): three evenly spaced posts on the outer side only, rafters running house-to-posts, 8.4 x 4.6 m, no stretching (the old sz is gone). Placed ry 3.14159 at pre-shift x -35.2, z 10.1 so the post row faces away from the house and the open side tucks into the stone wall. Higgsfield built the roof sloping down toward the house; the user wants it level, so app.js raises the roof verts at load (BY_PATIO.level = [slope, z0, ymin]) - no cuts. posts/table/bulbs/lights in the file are now world-axis offsets from x,z. Lanterns and lights are added to WBG in app.js. The first patio model is kept at /tmp only, not published.
+Patio lanterns (user request): 25% smaller, warm amber glow/light, moved 0.5 m left as seen facing the house from outside the patio (toward the pool end, -x).
+Patio lanterns: chains now run up into the reed ceiling (BY_PATIO.ceil 2.6) with a small mount plate - user said they looked like they were floating.
+Patio made deeper for chairs (user request): BY_PATIO.deep=[0.55,1.3] stretches everything behind the post row toward the house at load (posts/outer beam untouched), depth now ~5.8 m; BY_PATIO.z moved to 11.31 so the house edge stays in the wall.
+Patio deeper again (6.6 m): BY_PATIO.deep is now an object {z0,k,a,b,c} - roof stretches evenly by k; floor-level verts stretch only in the bands in front of/behind the table so the table is back to its rendered size. z 12.1. Lanterns moved to sit over the table side of centre (dz -2.6).
+Patio chairs (2026-11-20): backyard_chair.js (window.BY_CHAIR) is ONE Higgsfield chair model, 3D job 074f42c8-2603-4848-8e08-12197afeedec (user picked still "B": front 17a89611-..., back 0c415b9b-...). app.js copies it six times round the patio table from BY_CHAIR.at = [dx,dz,ry] offsets from BY_PATIO.x/z, scale BY_CHAIR.s 1.2; each copy is solid. New script tag in index.html. Do not edit the chair in Blender.
+Chairs pulled ~0.2 m back from the table so arms/front legs no longer intersect it (user asked for shorter arms; done by placement, not by cutting the model).
+Chess board on the pool end of the patio table (user asked): built in app.js from BY_PATIO.chess=[dx,dz,y] - canvas 8x8 board + 32 simple peg pieces, rows facing the two long sides.
+Ashtray (with a cigarette) + a plain slim white cigarette pack beside the chess board, built in app.js from BY_PATIO.ash=[dx,dz,y]. No brand artwork on the pack on purpose.
+Red disposable lighter added beside the cigarette pack on the patio table (in app.js, same BY_PATIO.ash block).
+
+--- STUDIO INTERIOR, shell only (2026-11-20 night) ---
+A third place, "Studio": the inside of the Ranch studio as an empty room (no furniture models yet - user chose "shell first"). It lives INSIDE the Ranch world (WBG) as group STG, parked far out on the dirt at x 52..60.6, z -58.2..-52, visible only while inside (INS=1). Walls are single-sided and face inward so the follow camera sees through them. Layout per the user's photos: wood TV wall = -x end (4 high windows, TV), stone wall with 5 high windows + AC = -z side, stone gable = +x end, curtains + sliding glass door = +z side; plank ceiling in 4 facets; concrete floor, pale rug, green carpet, red rug. Textures (wood, stone, flagstone, rug) are crops of the user's own studio photos in studio_inside.js (window.BY_STIN). Enter: walk to the studio doors on the Ranch (x -5.7..0.5, z 5.2..8.3) and press E / tap the button, or Place menu (ui.js now cycles Lamp world -> Ranch -> Studio; window.WORLD() returns 2 inside, WORLD(2) enters). Leave: E at the glass door inside. Functions STIN/STOUT/STNEAR/STUI/STDAY in app.js. window.STUDIO_TV is the TV screen material, waiting for a video the user will supply. People in the reference photos are deliberately left out. Planned furniture layout = the user's first still (TV wall, sofa in the middle facing it, coffee table, rack/keys/drums along the stone wall).
+Studio stone redone: BY_STIN.stone is now a Higgsfield flat texture (job 2bbae545-7c66-40a6-829e-e3bc14f68401) in the low poly style, bigger stones (tile 2.9 x 1.63 m); a stone ledge box runs along the top of the stone on the -z wall. Built in app.js.
+Studio flagstone arch redone: BY_STIN.flag is a Higgsfield flat texture (job f98fc43c-9fd1-43ea-9d8e-81ef8d543c00) made from the user's close-up of the arch; dark trim line between the river stone and the arch.
+Studio stone/flag textures: removed my edge cross-fade (it ghosted stones together); now the raw Higgsfield textures at 640x358, plain repeat.
+Studio stone: tile is now 3.56 x 2 m with texture offset so the single horizontal seam sits 0.35 m above the floor (to be hidden by furniture); user found the seam at head height too obvious.
+Studio furniture system (2026-11-20): each studio_<piece>.js pushes one Higgsfield model onto window.BY_STF ({p,uv,i,size,tex,x,z,ry,s,solid:[halfx,halfz]}); app.js centres it, adds it to STG and makes it solid inside the studio (STSOL). First piece: studio_sofa.js - cream camelback sofa, 3D job 4e0753ff-878e-4c24-8b9d-7aac8d5242fa (user picked still B: front 5e905b93-..., back 86562b8e-...), 2.3 m long, on the green carpet facing the TV wall. No Blender edits to these models.
+Studio coffee table: built in app.js from boxes (dark wood slab 0.72 x 1.64 m, 0.5 m high, four legs, stretchers), in front of the sofa at x 55.8, z -55.05; solid. User asked to try the in-game version before a model.
+Studio coffee table is now a Higgsfield model: studio_ctable.js (name 'ctable'), 3D job b087009f-95af-44d2-bccb-76fec678a4df (stills front 0ff58c59-..., back c71441a2-..., user's pick "A" with the vase emptied) - dark slab table with vase, live-edge chess board and ashtray. The dried grass was left out of the model on purpose and is added back as a crossed cut-out (BY_STF entry .cuts, taken from the approved still). The boxy in-game table in app.js is only a fallback when this file is missing.
+Studio desk: studio_desk.js (name 'desk'), Higgsfield 3D job 725abfc6-3712-4f79-aa9f-57e12033b286 (stills front 9c2f2571-..., back 6a9397ad-...): black top with wood edge on slanted single-post legs with floor foot bars (user corrected the leg shape and the height), with monitors, small speakers, laptop, orange keyboard and control box baked in. Under the TV at x 52.85, z -55.35, scale 1.12 (top about 0.75 m). The user's own laptop.glb / speaker.glb in the Low Poly folder were tried and dropped ("forget the files") - not used.
+Studio desk: two flat dark cover cards (BY_STF entry .cards) hide the cones Higgsfield put on the BACKS of the two tall monitors. User is fine with the small grey speakers being rounded. Leg curve left as is (needs a re-render to change).
+Studio green office chair: studio_gchair.js (name 'gchair'), Higgsfield 3D job 2c85312b-278e-4e5f-8282-dadcf22d203e (stills front d08d7c00-..., back b7fc268e-..., user's pick A). 0.78 m wide, at the desk (x 54.1, z -55.0), angled toward it. Solid.
+Studio gear rack: studio_rack.js (name 'rack'), Higgsfield 3D job cfd05025-2cd1-4257-bf9b-14696f7941cf (stills front 1e821a7a-..., back 8117dc2b-..., user's pick A). 0.64 m wide, 1.49 m tall incl. tape recorder and lantern, against the stone wall near the TV corner (x 54.35), facing the room. Solid.
+Studio rack moved per the user's photo: beside the right end of the desk (x 53.25, z -56.9), facing the room the same way as the desk, standing clear of the stone wall.
+Studio rack: 10% taller (s 1.1) and turned 45 degrees to the wood wall, front toward the middle of the room (ry -2.3562), per the user.
+Studio rack front: the model's smudged front is covered by a flat panel carrying the approved still's front face (perspective-flattened from still 1e821a7a), as BY_STF .cards entry with an image (c[6]). User asked for this.
+Studio DRUM KIT (2026-11-21): built entirely in app.js from cylinders (group DK in the studio block), no Higgsfield model - user said "build what you can for free" after rejecting a one-piece kit model. In the far stone corner on the red rug (x 59.25, z -57.0), turned 45 degrees to face the room. Layout per the user: hi-hat BESIDE the snare, ride IN FRONT of the snare. Wrap = lighter grey block pearl (canvas texture). Approved look for a possible later bass-drum+toms model: still 9409bb29-6c3d-4107-b9da-3dff9183451c (A's shapes with B's wrap).
+Drum wrap: BY_STIN.wrap = Higgsfield flat pearl wrap texture (job 48863666-8eee-43e4-93a4-fc5cdf181703) made from the approved drum still; applied to the in-game drum shells (repeat 1 x 0.38).
+Drum kit stands: round bases replaced by tripod legs with rubber feet (TRI helper); bass drum spurs now reach their feet.
+Studio pouf on ottoman: studio_pouf.js (name 'pouf'), Higgsfield 3D job 4f2cd576-281d-411b-bf58-7579ad802841 (stills front 4fab55dd-..., back 0c64b188-..., user's pick A). 0.66 m wide, 0.75 m tall, on the curtain side between the desk and the sofa (x 54.7, z -53.45). Solid.
+Studio GUITAR RACK (2026-11-21): built in app.js, not a Higgsfield model (user chose this after ~12 stills failed to hold both correct guitars and his arrangement). studio_guitars.js -> window.BY_GTR {g:[{f,b,a,t}], x,z,h,lean,gap}: five guitar cut-outs (front f, back b, aspect a, thickness t) from a straight-on Higgsfield sprite sheet (job 5bee3960-512e-40ba-a3f4-a6c2f476e26d): teal, light blue, black, sunburst electrics + natural acoustic. Each stands at 90 degrees to the rack bar (plane y/z, faces toward -x), leaning in its own plane onto the upper bar by `lean` (0.42 rad), spaced `gap` (0.11 m), as in the user's photo. Rack = black boxes along x by the curtain wall at x 58.75, z -52.72. Thickness is faked with stacked alpha layers. Solid.
+Guitar rack cut-out version REJECTED by the user (too thick, looked like stacked layers, rack ugly) - script tag for studio_guitars.js removed from index.html so it no longer loads; the app.js code and the file remain as a fallback/reference for the arrangement. Replacement: a Higgsfield model using the in-game arrangement as the layout reference.
+
+--- 2026-11-21 (guitar rack v2) ---
+Studio guitar rack is back, in a new form: studio_grack.js (window.BY_GRK) + a block in app.js marked "GUITAR RACK v2".
+- Guitars are Higgsfield models made one at a time: teal electric (job 623bb4f9) and acoustic (job fbd11615).
+- Light blue, black and sunburst electrics are the SAME teal mesh; only the teal body pixels of its texture were recoloured
+  (the user asked for this). Do not replace them with separate models unless he asks.
+- Rack (black hoop, base rail, feet, neck holders) is built in the game from tubes/boxes. Bar along x at x 58.75, z -52.75.
+  Each guitar stands at 90 degrees to the bar, face toward -x, leaning back by "lean" (0.19 rad) onto the top bar; spacing "gap" 0.14.
+  Order from the -x end: teal, light blue, black, sunburst, acoustic. This arrangement was approved from stills - do not re-space or turn it unasked.
+- studio_guitars.js (old flat cut-out rack, BY_GTR) is still not loaded; its code in app.js is dead unless that file is added back. The user rejected it.
+- A five-guitars-in-one rack model (job e2ac672d) and a separate light blue model (job 8c682f6e) were rejected and are unused.
+
+--- 2026-11-21 (studio upright piano) ---
+studio_piano.js adds the upright piano (Higgsfield job 9d06c94a; stills front f754b1ab / back 7b0805fd, option "A" with the top lowered at the user's request).
+Standard BY_STF furniture entry, name 'piano': x 60.2, z -53.05, ry 1.5708 (keys face -x into the room), s 1.08, against the stone end wall
+opposite the TV, in the curtain-side corner next to the guitar rack. The user chose this corner; the drum kit was NOT moved.
+
+--- 2026-11-21 (piano keys panel) ---
+The piano's key texture came out smeared, so at the user's suggestion a clean drawn keyboard (52 white keys, generated in code, no Higgsfield)
+lies flat over the keys. New optional furniture field K.flats = [[x0,x1,z0,z1,y,imgSrc]] (horizontal panel in the model's own centred coordinates),
+handled next to K.cards / K.cuts in app.js. The piano model and its texture are untouched.
+
+--- 2026-11-21 (guitar rack: against the wall, more lean) ---
+User asked for the guitars "more up against the wall" with more lean and the headstocks tilted toward the wall.
+studio_grack.js: z -52.75 -> -52.32 (rack now right in front of the curtains), lean 0.19 -> 0.25 (along the bar, as before),
+new "tilt": 0.14 = each guitar tipped in its own plane so the headstock goes toward the curtain wall (+z). The hoop's top bar and neck
+holders follow the tilt automatically (ZB in app.js). x, gap and order unchanged.
+
+--- 2026-11-21 (studio Mellotron on legs) ---
+studio_mello.js adds the white Mellotron (Higgsfield image_to_3d job faf7b0c8 from still 504abdad, drawn from the user's product photos, no branding).
+BY_STF entry 'mellotron': x 56.0, z -57.84, ry pi (keys face the room), against the stone wall with the windows.
+Order along that wall, per the user's photo, from the TV end: mixer on stand (NOT built yet), Mellotron facing the room, Rhodes facing the wall (NOT built yet), then drums.
+Disclosed clean-ups done at export, not in Blender: the model's invented rubber feet (triangles below the cabinet) are dropped, and dark shard
+artifacts in the white body texture are painted white (keys and control panel untouched).
+New optional furniture field K.legs {h,splay,r0,r1,at} = thin tapered chrome legs built in the game under the model (user sent photos of the real legs);
+K.y lifts the model by the leg height. The user wants to fine-tune the cabinet THICKNESS by percentage: do it by scaling the model's y, not with new stills.
+
+--- 2026-11-21 (Mellotron keys panel) ---
+User asked for the flat key image on the Mellotron too. Drawn in code (21 white keys, G to F), added as K.flats on 'mellotron'.
+K.flats entries now take an optional 7th value = tilt in radians (negative = front edge lower) because these keys slope; the piano's entry is unchanged.
+
+--- 2026-11-22 (studio Rhodes suitcase piano) ---
+studio_rhodes.js adds the black suitcase Rhodes 73 (Higgsfield job 452e3248; stills front 18bc9206 / back 389757ad, drawn from the user's product photos, no branding).
+BY_STF entry 'rhodes': x 57.2, z -57.1, ry 0 = keys face the stone wall (player sits between wall and piano), its grille back faces the room; next to the Mellotron, before the drums.
+Shape the user insisted on: SHALLOW amp cabinet, keyboard section same width with flush ends, deep front overhang, dark grille. Do not swap for a deep-cabinet version.
+New optional furniture field K.boxes [[x0,x1,y0,y1,z0,z1,colour]] = plain boxes in model coordinates; used for the two flat aluminium front legs and the sustain pedal.
+Still to do on that wall: mixer on stand at the TV end of the Mellotron.
+
+--- 2026-11-22 (Rhodes: plain end on the Mellotron side) ---
+The Rhodes model came out with a recessed jack panel on BOTH ends. The user wants the end facing the Mellotron (-x) plain black under the handles,
+so a flat vinyl patch (sampled from the model's own vinyl colours) covers that recess: new optional furniture field K.sides [[x,y0,y1,z0,z1,img]].
+The drum-side end (+x) keeps its panel, as on the real instrument. Model and texture untouched.
+User has also asked for: a drum throne behind the Rhodes, and the in-game drum kit to be replaced by Higgsfield models ("look too fake next to everything else").
+
+--- 2026-11-22 (drum kit: first Higgsfield piece) ---
+The user wants the in-game drum kit replaced by Higgsfield models, one piece at a time (cymbals too). studio_drums.js -> window.BY_DRM holds the pieces;
+app.js's drum block places each with PM(key) and keeps the old cylinders as a fallback when a piece is missing.
+Done: 'bass' = bass drum + two rack toms on their mount (job f77d68ce; stills front 01fcd852 / back 465f1c60). Kit position, rotation and layout unchanged.
+Approved stills waiting for a go: floor tom 5513c2a2, snare ecd573cf, cymbal ac1a489b (one model to reuse for ride/crash/hi-hats), throne seat 2c5d2624
+(to use at the kit AND behind the Rhodes). Stands, hi-hat stand, snare stand and throne tripods stay in-game tubes.
+
+--- 2026-11-22 (drum kit: floor tom model) ---
+BY_DRM.floor = floor tom (image_to_3d job 502ba7db from still 5513c2a2), placed where the in-game floor tom was. It came out with four legs, not three.
+Still waiting for a go: snare ecd573cf, cymbal ac1a489b, throne seat 2c5d2624.
+
+--- 2026-11-22 (drum kit: snare model) ---
+BY_DRM.snare = snare drum (image_to_3d job a9eda31e from still ecd573cf), sitting on the in-game stand where the old snare was.
+Known flaw on all three drum models: faint dark hairline marks on the cream heads. Still waiting for a go: cymbal ac1a489b, throne seat 2c5d2624.
+
+--- 2026-11-22 (drum kit: cymbal model) ---
+BY_DRM.cym = one cymbal (image_to_3d job 5d1ead84 from still ac1a489b), reused by PC(...) in app.js for the ride, the crash and both hi-hat cymbals
+(bottom hi-hat = same model flipped). Scaled per cymbal and flattened to 70% height because the model came out thicker than a real cymbal.
+Stands stay in-game tubes. Still waiting for a go: throne seat 2c5d2624 (for the kit and behind the Rhodes).
+
+--- 2026-11-22 (drum thrones) ---
+BY_DRM.throne = throne seat (image_to_3d job e46eda7c from still 2c5d2624) on an in-game post + tripod, used twice by THR(...) in the drum block:
+at the kit (replacing the old stool) and behind the Rhodes (world about x 57.2, z -57.83, between its keys and the stone wall; has its own STSOL box).
+The whole drum kit is now Higgsfield models (bass+rack toms, floor tom, snare, one cymbal reused x4, throne seat); only stands/tripods/pedal are in-game tubes.
+
+--- 2026-11-22 (studio mixer on X stand) ---
+studio_mixer.js adds the mixer (image_to_3d job 18189f4f from the user-approved SIDE view still dc9d6ad3; no branding). BY_STF 'mixer': x 54.95, z -57.76, ry pi,
+at the TV end of the Mellotron against the stone wall. The side profile (straight wood bar, long low grey bridge with end plate on top of the wood, short 45-degree
+meter face) took many rounds to get right - do not replace the model with one from a front still.
+The model's top came out rough, so at the user's request ("replace with flat where needed"): a drawn control-surface panel and a drawn meter panel (K.flats, made in code)
+cover the top and the meter face, the fused fader lump was dropped from the mesh at export, and eight cream fader caps are K.boxes.
+New optional field K.xst {h,w,d} = black X keyboard stand built in the game (the user said the stand is an X keyboard stand).
+
+--- 2026-11-22 (mixer meters) --- Meter panel redrawn warmer / aged yellow at the user's request (studio_mixer.js only).
+
+--- 2026-11-22 (mixer faders) --- User: 'broken faders'. Model triangles poking through the control-surface panel were dropped at export, the panel now reaches the orange stripe,
+and the fader caps (K.boxes) were re-placed on their slots (box x is mirrored relative to the panel image) plus a ninth cap for the master fader. studio_mixer.js only.
+
+--- 2026-11-22 (mixer: model's own buttons back) --- User liked the model's 3D button columns, so the drawn control-surface panel is now three pieces (K.flats) around a hole
+that shows the model's own button block (channel strips, between the knob rows and the faders). Panels lowered to 4 mm above the surface. studio_mixer.js only.
+
+--- 2026-11-22 (mixer: model knobs back + toned down) --- The opening in the drawn panel now also shows the model's own green and yellow round knob rows (channel strips);
+only the red knob row, faders and master section are still drawn. The model's knob/button colours inside the opening were desaturated in its texture at the user's request. studio_mixer.js only.
+
+--- 2026-11-22 (mixer: 3D red knob row) --- User asked for a copy of the model's green round-knob row in place of the drawn red row, coloured red. Done at export:
+the green row's triangles are duplicated one row back, and the texture atlas is now twice as wide (right half = same texture with green turned brick red) so the copy
+can be red. So studio_mixer.js has a 1024x512 texture and halved u coordinates. The drawn red knobs were removed from the panel.
+
+--- 2026-11-22 (mixer: 3D master knobs) --- The three drawn flat circles in the master section were replaced by raised knobs cloned from the model (one green-row knob, one yellow-row knob,
+and a green one recoloured red via the right half of the atlas). The export recipe for the whole mixer (hole, clones, panels, atlas) is /tmp/gt/mixer_build.py in the session that made it.
+
+--- 2026-11-22 (Mellotron flat top; maple neck backs) ---
+Mellotron: the lid had a bump/slope toward the back; all lid-top vertices were set to one height at export so the top is flat (user: 'in reality its smooth and flat'). studio_mello.js.
+Guitars: on the four ELECTRICS only (user's request) the back and sides of the neck were recoloured from dark to maple in each texture; fretboards and the acoustic untouched. studio_grack.js.
+
+--- 2026-11-22 (guitar necks reverted) --- User: 'headstocks look bad, put it back'. The maple neck-back recolour was removed; the four electric textures are the originals again
+(rebuilt from the same source images with the same settings). Do not recolour the guitar necks again unasked.
+
+--- 2026-11-22 (orange lamp on the piano) --- studio_lamp.js adds the user's orange two-tier glass lamp (image_to_3d job 268a3111 from still 0b575e0f, drawn from his own photo).
+BY_STF 'lamp': x 60.3, z -52.46, y = piano top, on the right-hand end of the upright piano as you sit at it (curtain end). Its stem was shortened to 60% at export (agreed with the user).
+No glow yet - offered, not answered.
+
+--- 2026-11-22 (lamp glow) --- User asked "Add glow". New optional BY_STF field K.glow {y,s,em,light:[intensity,distance]} handled in the furniture loop in app.js: the model's texture is made emissive (em), an additive halo sprite sits at local height y (patio-lantern recipe) and a small warm point light is parented to the model. studio_lamp.js now has glow {y:.21,s:.7,em:11556384,light:[.9,3.2]}. Always on, day and night. The lamp model itself is untouched. To remove the glow, delete the "glow" field from studio_lamp.js.
+
+--- 2026-11-22 (flip-top bass amp) --- studio_amp.js adds the user's vintage flip-top bass amp (image_to_3d job 9e6c662d from still 31f8d24f, which was redrawn from his own photo; generic, no logo). BY_STF 'amp': x 60.32, z -54.35, ry 1.5708, s 1.1, against the stone gable wall just left of the upright piano as you sit at the keys, facing the room.
+Disclosed additions made in the game, model untouched: K.cards = flat grille panel cropped from the user's own front-on photo, laid over the model's smeared grille texture; K.boxes = four small casters under the cabinet (left off the model on purpose - thin wheels get mangled).
+index.html gained the studio_amp.js script tag.
+
+--- 2026-11-23 (Dylan, studio NPC) --- New character Dylan sits in the green studio chair (gchair) facing the desk. He is NOT playable and NOT in the character picker (no [data-char] button, no chars/ strip, not in window.MODELS).
+dylan_npc.js: window.NPC.dylan = base64 GLB (Mixamo rig + mesh + 8 clips named seated_idle, sitting_idle, sitting2, sitting3, sit_to_type, typing, smoking, idle), window.NPC.dylan_cfg = {x,y,z,ry,h,seq}. h 1.69 = standing height in metres to the top of the head (Behrad's is 1.74; user: "slightly shorter than behrad"), measured from the "idle" clip. seq = seated clips played in order with a 0.7 s crossfade. typing / sit_to_type / smoking / idle are in the file but unused.
+app.js: NPC block right after the studio furniture loop (var NPCS, NPCUP(s), loads with the same loader as the characters, added to STG, deferred with setTimeout because the loader is defined later); NPCUP(s) is called in the frame loop next to GOLFUP(s) and only animates while inside the studio.
+Model: Higgsfield multi_image_to_3d job 6667bb2c (T-pose stills 8d79e669 front / 249bedb6 back). The 3D step turned the chest print into a protruding lump and copied it to the back; user chose the repaired version ("A"): lump vertices flattened onto the chest by number, chest texels repainted with the print image, back-of-shirt polygons pointed at a clean navy patch. Source clips: Desktop/Dylan Mixamo/*.fbx. Second model cb37ed88 (plain shirt) was rejected for its head.
+
+--- 2026-11-23 (Dylan sunk into the chair) --- User: "he is sunken into the chair". Cause: the green chair's seat top was 0.60 m off the floor, about 10 cm higher than the underside of Dylan's thighs in the Mixamo seated clips. Fix by number only, chair model untouched: studio_gchair.js now has "s":0.9 and "y":0.01 (10% smaller and set 4 cm into the floor, seat top about 0.505 m); dylan_npc.js cfg y 0.09 -> 0.07. To undo the chair change remove "s" and "y" from studio_gchair.js.
+
+--- 2026-11-23 (chair back to full size, Dylan raised) --- User: "put it back to full size and raise him". studio_gchair.js restored byte-for-byte to the version before the "s"/"y" change (no s, no y). dylan_npc.js cfg now x 53.98, y 0.17, z -54.95: raised 12 cm above the floor so his thighs rest on the 0.60 m seat, and moved 10 cm forward in the chair so his knees clear the front edge of the seat (before, his lower legs passed down through the seat). His feet therefore hang about 12 cm off the floor.
+
+--- 2026-11-23 (Dylan clips trimmed) --- User: remove the clip where he sits too far back and the one where he looks like he is typing. dylan_npc.js cfg seq is now ["sitting_idle","sitting3"]. Removed from the sequence (still in the GLB, unused): "sitting2" (hips 20 cm further back than the others, knees ended up inside the seat) and "seated_idle" (hands hover forward as if at a keyboard; its hips also sit 8 cm higher than the rest). cfg y 0.17 -> 0.19, re-tuned for the two remaining clips, whose hips are lower than seated_idle's.
+
+--- 2026-11-23 (studio 1 m deeper) --- User: the room is tight, move the back wall (Mellotron/Rhodes wall) back; agreed on 1 m with the gear moving with the wall. Studio interior is now x 52..60.6, z -59.2..-52 (Z0 was -58.2). The shell is parametric on Z0 so walls, floor, ledge, stone-wall windows, AC, TV-wall windows (re-centred on the longer wall) and ceiling facets follow. Ceiling keeps its old slopes: quarter/ridge heights are now HQ/HR, scaled by depth/6.2 (ridge about 2.99 m, was 2.9).
+Moved z by -1: studio_rack.js (-57.95), studio_mixer.js (-58.76), studio_mello.js (-58.84), studio_rhodes.js (-58.1), drum group DK (59.25, -58.0, which also carries the throne behind the Rhodes), the drum rug, and the STSOL boxes for the kit and that throne. Recessed ceiling lights and the two room lights re-spaced for the new depth. Walk clamp z min is now -58.85.
+NOT moved: TV, desk, green chair + Dylan, sofa, coffee table, both rugs under them, pouf, piano, lamp, bass amp, guitar rack. The Ranch exterior studio building is unchanged.
+To undo: Z0 back to -58.2 and add 1 to each z listed above.
+
+--- 2026-11-23 (drum walkway + feet sink) ---
+Drums: user wanted to walk past the hi-hat to get behind the kit. DK moved from (59.25,-58.0) to (58.85,-58.15): 0.4 m away from the gable wall, 0.15 m toward the stone wall. The single big STSOL box for the kit is replaced by one small box per piece (bass+toms, floor tom, snare, hi-hat, ride, crash, throne), computed from kit-local positions, so the player can walk round the kit and stand by the drummer's throne. The throne behind the Rhodes is written in DK-local coordinates, so its local position was re-derived (THR(-1.647,.687)) to keep it at world x 57.2, z -58.83.
+Feet sink: inside the studio the player group stayed at y 0 while the concrete floor is at y .05 and rugs slightly higher, so every character's feet sank about 5 cm. WBLK() now sets wt.position.y while INS: .05 on concrete, .06 / .062 / .066 on the three rugs. Leaving the studio resets y to 0 through the existing position.set calls.
+
+--- 2026-11-23 (back-wall gear shifted left, Mellotron keys flattened) ---
+User wanted to get behind the Rhodes: mixer, Mellotron and Rhodes moved 0.6 m toward the TV wall (x 54.95->54.35, 56.0->55.4, 57.2->56.6). The throne behind the Rhodes moved with it (world x 56.6, z -58.83; DK-local THR(-2.072,1.11); STSOL [56.38,56.82,-59.05,-58.61]). There is now about 0.8 m between the Rhodes and the crash-cymbal stand.
+Mellotron keys: user said the flat key panel looked disconnected and angled against the body. The model's key bed sloped 9 degrees and the panel was tilted to match. Now the key-bed vertices (z < -0.127 in centred coords, top surface only) are raised onto a level plane at y 0.124, keeping any bumps, and the panel lies flat on it (flats: y 0.1262, tilt 0, front edge pulled in to z -0.283). Previous file kept nowhere in the artifact; to undo, restore the slope: plane y = .098 + (z+.30)*.16 and panel y .1165, tilt -0.186, z0 -0.2945.
+
+--- 2026-11-23 (Mellotron reverted; studio interior now sits correctly in the Ranch) ---
+Mellotron: the key-flattening above was REVERTED at the user's request ("introduced new unwanted artifacts"). studio_mello.js is byte-for-byte the pre-flatten file except "x":55.4 (the 0.6 m shift left stays). Sloped key bed and tilted panel (y .1165, tilt -0.186, z0 -0.2945) are back. Do not flatten it again.
+Outside view from the studio: the interior used to be parked on the dirt at x 52..60.6, facing the wrong way, so with the camera outside the walls you saw the Ranch from a wrong place and direction. Interior coordinates are unchanged, but while inside (INS) the whole Ranch group WBG is now turned 180 degrees and shifted by STT=[51.9,-44], and STG gets the same turn and shift so it cancels. Result: the real building's front wall (z 8) lies on the interior door wall (z -52) and its plank end wall on the TV wall, so the lawn is outside the sliding door, the coop is beside the TV wall, and the house/barn/truck are where they belong.
+While inside: the exterior studio mesh (STX) is hidden, and any Ranch mesh smaller than 8 m whose centre falls in the interior footprint (51.2..61.4, -60..-51.2) is hidden and listed in STHID (the interior is bigger than the real room, so trees and the shrub behind/beside it would stand in the room). STOUT() undoes all of it. The sky dome follows the player through the inverse transform (WSX). The glass door and windows are still opaque sky-coloured panes, so you only see the Ranch when the camera is outside the walls.
+
+--- 2026-11-23 (shadow flicker in the studio) --- The player's round shadow disc (zl, local y .01) ended up at world y .06 on the concrete after the feet fix, exactly the pale rug's height, so it flickered (z-fighting) wherever it overlapped a rug edge, and was cut off by the green carpet. WBLK() now holds the disc at world y .075 while inside the studio (zl.position.y=.075-p.y), above all three rugs; STOUT() resets it to .01.
+
+--- 2026-11-23 (headlights only after dark) --- The trucks' headlights (glow sprites T.hl + light T.lt) used to switch on whenever you got in. Now HLSET(T) turns them on only while driving AND DAYD<.3 (daylight factor; about sunset). It is called on getting in and every frame from WSX while driving, so they come on at dusk mid-drive. Getting out still switches them off.
+
+--- 2026-11-23 (step up onto the studio patio slab) --- Outside the studio the characters walked through the concrete patio slab (part of the studio model, top at y .185). WSX() now, on foot and outside, eases wt.position.y to .185 while the player is over the slab (x -5.4...35, z from the curved front edge zf=6.7+.5*((x+2.5)/2.85)^2 back to the wall) and back to 0 off it. Per frame, factor .35, so it reads as a step.
+
+--- 2026-11-23 (shadow sliced on the patio slab) --- The slab top undulates (about .18 to .23), so the flat shadow disc 1 cm above the feet was cut by it. In WSX the disc now sits 5 cm above the feet while over the slab (zl.position.y=.05) and 1 cm elsewhere outside.
+
+--- 2026-11-23 (Behrad's stair clip on the patio step) --- behrad_stairs.js: window.STAIRS.behrad = base64 GLB (rig + one clip "stairs") made from the user's "Behr Walking Up The Stairs.fbx" (Behrad/Mixamo clips). Loaded in app.js just before WSX (STC = clip, rotations + hips position only, with the clip's own climb and forward travel flattened; STR = its rise curve for the first stair).
+In WSX: when Behrad, on foot and not skating, comes within 15 cm of the slab's front edge from the lawn, the clip's first stair (0.6 s) plays as an extra action with weight 20 (so it dominates the walk without touching the app's own move blending), fading in over .08 s and out over .2 s, while his height follows STR up to .185. Turning back, switching character or starting to skate cancels it. Other characters, skating and stepping DOWN still use the plain ease. The height footprint edge moved from zf-.05 to zf-.15.
+index.html gained the behrad_stairs.js script tag. To add the step for another character, add window.STAIRS.<name> and relax the Ve.name==='behrad' test.
+
+--- 2026-11-23 (grass feet sink, earlier stair step) ---
+Grass: the turf sheet is at y .03 (x -18.2..26, z -17..9.6) and the player stood at y 0, so feet and the shadow disc were under the grass. WSX now eases the on-foot player to G=.03 on the turf, 0 on dirt, .185 on the studio slab.
+Stair step timing: it used to start at the slab edge, so Behrad was already inside the slab and popped up. Now it starts while approaching: when his speed toward the slab (cos(fr)*mn) is above .3 and the distance to the edge is below speed*.4+.05, so his body crosses the edge about .4 s into the 0.6 s step. Height runs from G to .185 along the clip's rise. If he stops short after the step, the normal ease brings him back down. The height footprint edge is now zf-.05 again.
+
+--- 2026-11-23 (band doc on the studio TV) --- tv/banddoc.mp4: a 3-minute silent highlight reel cut from the user's WL-BandDoc-02.mp4 (20 clips of 9 s, 384x216, H.264, 3 MB). In app.js the studio TV block creates a muted looping <video> and a 384x206 canvas texture (TVV); TVUP() (called from WSX each frame) draws the current frame into it while inside the studio and swaps it onto window.STUDIO_TV on the first frame. STIN() plays it, STOUT() pauses it. If the file fails to load the old dark gradient stays. No sound (user: "no sound for now").
+
+--- 2026-11-23 (frozen in the stair step inside the studio) --- Pressing E mid-step entered the studio with the stair action still at weight 20, because the step is only advanced on foot outside. WSX now cancels STP whenever INS or DRV is set.
+
+--- 2026-11-23 (pool model) --- backyard_pool.js (window.BY_POOL): the Ranch pool, spa and deck as one Higgsfield model (image_to_3d job 2d56ef26 from still 4806bc65). User's direction: layout from his aerial (which is current), look from the band doc stills (an older version of the pool) - tan coping, blue tile band, pale green-turquoise water. Stills of the pool area are in Low Poly/4 References/Ranch pool (band doc stills).
+Done by number at export, model otherwise as generated: scaled so the water is 11 m long (about 5.7 wide); mirrored so the spa is at the patio end on the pale-deck side (as the old stand-in had it); deck edges stretched to the old footprint (pre-shift world x -56..-39.5, z 2..14.5); coping top at y .40; grey and cream deck colours swapped in the texture (the mirror put them on the wrong sides). Added in the game: a translucent lit water sheet at y .33 (K.water) because the model is an empty basin.
+Still stand-ins: loungers, sofa, chairs, umbrellas, the bush walls. The deck is still one solid block (cannot be walked on). index.html gained the backyard_pool.js tag. Remove that tag to get the old block pool back.
+Also made, not used yet: plant sheet still 9fb2d884 (two trees, blossom tree, purple ground cover, orange-flower shrub) for cut-outs.
+
+--- 2026-11-23 (TV resumes) --- The band doc on the studio TV resumes where it stopped when the room was last left. TVSAVE() stores the position in TVV.at and localStorage 'wl_tv_at' (try/catch) on leaving and every ~240 frames while inside; STIN() seeks to it before playing, so it also survives a page reload in the same browser.
+
+--- 2026-11-23 (TV is an always-on channel) --- User chose this over the per-browser resume, which is removed (its localStorage key 'wl_tv_at' is cleared on load). On entering the studio the reel is set to (Date.now()/1000) % duration and played, so everyone who walks in at the same moment sees the same frame; it is paused on leaving only to save work and re-synced on entering. The mp4 is fetched whole and played from an object URL so seeking works without byte-range support, falling back to the plain file URL.
+
+--- 2026-11-23 (violin bass on a stand) --- studio_hbass.js: a generic violin-shaped bass (no logo), Higgsfield image_to_3d job 1a30ab60 from still 2c883b43, model as generated. BY_STF 'hbass': x 60.2, z -55.08 (left of the bass amp as you face it, against the stone gable wall), ry 1.5708, s .86 (about 1.08 m long), y .17, lean .17. Two new optional BY_STF fields in app.js: K.lean (tip the model back after the yaw) and K.stand (floor stand built from plain boxes in a separate, un-leaned group). The low black stand is K.stand, built in the game on purpose. index.html gained the studio_hbass.js tag.
+
+--- 2026-11-23 (A-frame bass stand) --- User showed an A-frame guitar stand as the reference. New optional BY_STF field K.tubes (round tubes between two points, in the same un-leaned stand group as K.stand). studio_hbass.js stand is now: two legs splayed left-right meeting at an apex block behind the body, a rubber foot bar running front-to-back under each leg, and a cradle arm with an upturned tip on each leg; bass y .16.
+
+--- 2026-11-23 (studio monitors on stands) --- studio_speakers.js (window.BY_SPK): one generic studio monitor (Higgsfield image_to_3d job fc236ece from still 59a3f0c9), used four times by a block in app.js just before the NPC block. Per the user: each side of the desk has a larger upright monitor on a tall stand (scale .85, stand top 1.28 m, outer) and a smaller one turned on its side on a lower stand next to it (scale .6, stand top 1.12 m, inner); all at x 52.38 on the TV wall, z -53.50 / -54.02 and -57.20 / -56.68, toed in toward the chair. Stands (base plate, pole, top plate) are built in the game; each has a small STSOL box.
+Disclosed changes to the model at export: Higgsfield made the cabinet WHITE with only the front correct, and 48 cm deep. All non-front triangles were pointed at a black texel, the depth squashed to 33 cm, and the front's grey baffle darkened (whites of the cone kept). index.html gained the studio_speakers.js tag.
+
+--- 2026-11-23 (stand speakers now use the desk's monitor) --- User asked for the speaker that sits on the desk to be used on the four stands. studio_speakers.js now holds a copy of one tall monitor cut out of the desk model (studio_desk.js, the component at raw x -0.64..-0.40, y > 0.70, with its little feet) and the desk's own texture; its back triangles point at a dark texel (the desk model has stray cones there). Same four positions, large 0.42 m tall, small 0.31 m. The separate speaker model (job fc236ece) is no longer used. The desk itself is unchanged.
+
+--- 2026-11-23 (tall monitors removed from the desk) --- At the user's request the two tall black monitors were removed from studio_desk.js (their triangles dropped from the index list; vertices left in place) and its two cover cards deleted. The two rounded grey speakers, laptop, keyboard and control box stay. The stand speakers in studio_speakers.js carry their own copy of the monitor, so they are unaffected.
+
+2026-11-23  OSO (Behrad's Rottweiler) added to the Ranch. New file oso_dog.js (window.OSO = base64 GLB, window.OSO_CFG). Model = the rigged rottweiler.glb the user put in his Low Poly folder, unchanged except textures shrunk to 512 and metal/normal maps dropped. It has NO walk animation (one 15 s idle), so the walk is made in app.js (OSO block, before "var STC="): the standing part of the idle (cfg.look) plays back and forth, and leg swing / paw fold / tail wag are added per frame on the bones. He wanders to random spots in cfg.area (the lawn), turns smoothly, is pushed by solids via WPSH, has a ground shadow. OSOUP(s) is called from WSX. Ranch only (child of WBG). Do not swap in the older Sketchfab dog. Not checked on a phone; motion judged from still frames only.
+
+2026-11-23 (later)  OSO roams the whole Ranch and rests (user: "let him go anywhere and let him stop and scratch and lie down"). cfg.area is now the player's walkable Ranch bounds; half his targets are within ~12 m of the player (so he is actually met), long trips are trotted, height follows the ground (dirt 0 / turf .03 / studio patio slab .185). On arriving he rests 70% of the time: either cfg.segs (6.6-14.8 s of his own clip: sits, scratches his ear, sits looking about, stands; blended in through a second copy of the clip) or lying down. His file has NO lie-down, so that pose is made in app.js (cfg.lie: legs folded with bone rotations + whole dog lowered by drop). Hand-made bone rotations are undone each frame (unrot) before the mixer update - keep that, the mixer does not rewrite unchanged bones. Test hooks: window.__osoDo='lie'|'seg', window.__osoF=<clip time>. He still does not go inside the studio. Judged from still frames only.
+
+2026-11-23 (later still)  "Call Oso" button (id calloso) added by the OSO block in app.js, placed in the bottom-left .moves row before Actions. Ranch only (hidden inside the studio and other places). Click: he drops whatever he is doing (gets up first if resting), runs to the player (target follows the player, 2.6x walk speed), stops beside them ~4 s, then wanders off again; gives up after 45 s; cancelled if the player enters the studio. Label reads "Oso is coming" while he is on his way. Test hook window.__osoCall().
+
+2026-11-23 (evening)  OSO REPLACED with the user's fully animated Rottweiler (Low Poly/rottweiler_fbx.glb + rottweiler_textures.zip, texture Albedo1 at 512 with alpha cut-out). This supersedes the three Oso notes above: no hand-made walk / lie-down any more, cfg.look/segs/lie are gone. oso_dog.js = that file with only 15 of its 111 clips kept (walk, trot, run, idle1, idle2, sit_start, sit_loop1/2, sit_end, scratch, lie_start, lie_loop1/2, lie_end, bark) and constant tracks collapsed; mesh and skeleton untouched, no Blender. app.js OSO block: clips cross-fade (.3 s); rests are queues of clips (sit / lie / scratch / idle); gait speed is measured from the clips; height set so the head bone is cfg.hh (0.76 m) up; on bumping a solid he re-chooses at most every 2 s. Call Oso button unchanged in behaviour (runs with the run clip, waits ~4 s on idle1). bark clip is loaded but not used yet. Judged from still frames only.
+
+2026-11-23 (16:25)  Oso "came out kind of striped" (user): his texture was upside down. rottweiler_fbx.glb's UVs expect the image flipped vertically for glTF, so Albedo1 is now stored flipped top-to-bottom inside oso_dog.js. Do not un-flip. Also: gait speeds are now multiplied by his scale (walk ~1.2, trot ~2.2 m/s) and the run is held to 3.6 m/s by slowing the clip.
+
+2026-11-23 (16:30)  Oso's turn "looked like slow motion" (user): the walk clip was being slowed to 20-50% while he turned sharply. Now clips always play at normal speed; for a turn of more than ~63 degrees he stops and pivots on the spot with the file's own turn_l / turn_r clips (added to oso_dog.js) at 2.6 rad/s, then walks on. Gentle steering while walking is unchanged. Do not scale clip timeScale by turn amount again.
+
+2026-11-23 (19:40)  Golf ball goes further and higher (user request): launch 28 m/s forward + 12 up (was 21 + 7), flight 2.0 s before the burst (was 1.5), cut-off distance 140 m (was 75). Burst is now roughly 56 m out and 16 m up. Only those numbers in GOLFUP changed.
+
+2026-11-23 (19:55)  STUDIO LIGHTING + second lantern (user: "add this lantern to the coffee table, I want the studio to only be warmly lit by these two lanterns and the orange light").
+- New studio_lantern.js ('lantern'): the lantern that sits on top of the rack model, copied out of studio_rack.js (same triangles + same texture, nothing reshaped), placed on the coffee table's free end (x 55.75, z -54.35, y .485). K.glow gives it a glowing glass, halo and a warm point light [16, 9 m].
+- studio_rack.js: new field "lit" {box,y,s,em,light,lc}: the rack's own lantern triangles are drawn as a separate glowing piece with halo + light [14, 9 m]. Rack model otherwise untouched.
+- studio_lamp.js: piano lamp light raised from [0.9, 3.2] to [9, 7].
+- app.js: the two ceiling point lights are removed and the six recessed ceiling discs drawn switched off. While INS, DAYAPPLY cuts the sky light to a faint warm fill (STAMB .3), turns the sun off and zeroes the outdoor lamps (userData.nb lights), at any hour. Because that would black out the Ranch seen through the glass, EXTLIT makes the Ranch's Lambert materials glow by the daylight they lost while inside, and restores them on leaving. STIN/STOUT now call DAYAPPLY().
+
+2026-11-23 (20:00)  Corrections from the user: (1) the pale box high on the stone wall is an AIR-CONDITIONING UNIT, not a light - it is now an unlit box with louvres (window.ACMAT), dimmed at night by DAYAPPLY so it never looks switched on. (2) "The lanterns should only go on when it's dark out": DAYAPPLY now uses NT (0 by day, 1 once dark, fading around sunset, from DAYD .4 -> .15). By day the studio has normal daylight and both lanterns are off (no glow, halo or light); the warm lantern-only lighting from the previous note applies only as NT rises. Lit lamps register in window.STLT {m,em,sp,l,I,day}; the piano lamp has "day":0.1 so it keeps its small daytime glow as before.
+
+2026-11-26  Studio windows show the real sky and Ranch (user: "make it so that the sky appears through the windows"). All panes (four gable windows on the TV wall, five high windows on the stone wall, sliding door) used to be flat sky-coloured panels in front of solid walls. pane() materials now have colorWrite=false (they draw nothing but fill depth), and STIN sets renderOrder on everything in STG: panes 1, the rest of the interior 2, so sky + Ranch (order 0) are drawn first and the wall behind each pane is skipped. No wall geometry was cut. Anything added to STG after entering must get renderOrder 2 or it can vanish behind a pane. Known limit: see-through Ranch things (alpha-blended) do not show through the glass.
+
+2026-11-26 (10:30)  TV CHANNELS + REMOTE (user). New tv/deathcomms.mp4: 3 min of highlights (20 x 9 s, evenly spaced) of the user's own short film "Death Comms 002" (his file in Low Poly, 7:21, 4:3) at 384x216 with black side bars, silent. The TV now has two always-on channels (TVV.vs, TVV.ch): 1 band doc, 2 Death Comms; TVGO() syncs + plays the current one, TVCH() switches and shows "CH n" on screen. New studio_remote.js ('remote'): the user's remote model (Low Poly/roku-remote.zip), 17 cm, on the coffee table beside the ashtray (x 55.62, z -55.62). Its two textures are packed side by side into one image; the brand name printed on its back was painted out (standing rule: no brand names on props); buttons raised 2.5 mm so they do not flicker against the body. Standing within 1.7 m of it shows a CHANGE CHANNEL button (RGO, key T). Channel choice is per visitor and resets to 1 on reload.
+
+2026-11-26 (10:35)  Fix: standing at the sliding door with the camera behind the player (outside the wall), the door opening showed bare Ranch dirt instead of the room. Cause: the see-through panes had been made double-sided, so from outside they still blocked the interior. Panes are single-sided again (they only act when seen from inside the room). Keep pane() materials single-sided.
+
+2026-11-26 (10:45)  View out of the studio's sliding door (user: "there should be the concrete step and the chairs slightly visible"). (1) The building model (STX) is hidden while inside, which hid its own patio; new STXP = the same model drawn with only the triangles in front of its front wall (Ranch z < 7.9: slab, chairs, posts, lanterns, eave), shown only while inside. (2) STT x changed 51.9 -> 52.74 so the interior door lines up with the building's right-hand sliding door (centre Ranch x -3.71) instead of a wall pier. (3) STHID no longer hides small Ranch things wholly outside the door wall, only ones in the footprint or poking through the wall. (4) The interior is wider than the real studio, so the chicken coop next door poked through the TV wall after the shift: it is hidden while inside (STNB).
+
+2026-11-26 (11:00)  MOBILE JOYSTICK + ACTION SELECT SCREEN (user). Both live in ui.js / ui.css only.
+- Joystick (#joy): on touch screens (pointer: coarse, or ?joy=1) a thumb stick replaces the four arrow buttons (.pad is hidden via body.joyon). It only fires pointerdown/pointerup on those same arrow buttons, so movement is unchanged: up = walk, down = back up, sideways = turn, diagonals both.
+- Action select (#actwheel): the Actions button now opens a pop-up with the available actions in a ring on a starfield, a small pixel icon + label each (layout after a reference screenshot the user sent; all icons are original, drawn on 28x28 canvases in ui.js). Current action is yellow, highlighted one blue; arrows/Enter/Esc work. It clicks the page's own buttons (#skate #golf #smoke #sing #frisbee #jump #landing), kept in a hidden stash. "Scooter" appears when app.js says Gross's scooter deck is available (new window.PKHAS(k) in app.js) and works by starting Skate and stepping the deck picker to it. The old #actpanel dropdown is gone. Skate stays in the bottom row as well.
+
+2026-11-26 (11:15)  Action select restyled (user: no need to copy the reference's look; use the real objects from our world, floating, over one semi-transparent circle). ui.js / ui.css only, plus new icons/ folder. The starfield panel and the hand-drawn pixel icons are gone. Now: one semi-transparent blurred circle, items floating (CSS bob) in a ring. Icons are renders of the game's own models made with the game's renderer (transparent PNGs, icons/act_*.png): skate = Behrad's deck seen from below, golf = the golf club, frisbee = the frisbee disc, scooter = Gross's scooter, smoke = the ashtray + cigarette + pack from the patio table, sing = a studio monitor. Jump / Landing have no object, so they show the current character (icons/char_<name>.png, cut out of the first frame of chars/<name>.webp). To re-render: debug build exposes classes/objects on window.__dbg (R,S,C,H,GC,FZ,DKSK,DKVS,STG).
+
+2026-11-26 (11:30)  Action select icons, per the user: Smoke now shows each character's own thing - Gross icons/act_pack.png (slim pack + lighter, from props/pack.png), Behrad act_joint.png (props/joint.png), Manny act_bong.png (props/bong.png), Taber act_geekbar.png (render of the user's geekbar_final.fbx + tex.zip; the brand name and small print on its label were painted out, the planet graphic kept); anyone else the patio ashtray. Sing shows act_mic.png, cut out of the user's own low poly mic still (3 Stills and mocks/Low Poly Accessories/behrad_sm7b_mic_lowpoly.jpg) and brightened so it reads on the dark circle. Mapping is SMK / IMG in ui.js. NOTE: Taber has no Smoke action (no smoking clip), so his vape icon is ready but not shown yet. These are menu icons only; nothing was added to the characters' hands.
+
+2026-11-26 (11:45)  Action select, per the user: (1) Landing removed from the menu for everyone (it plays by itself when a character appears; the #landing button still exists for app.js, the menu just skips it). (2) The Skate icon is a different board every time the menu opens: icons/act_deck_<team|face|sky|oso|knuckles|pinkblue|centipede>.png, renders of the seven decks, picked at random, never the same twice running. It is only the icon - it does not change the deck the character rides. (3) The backdrop is a compact disc instead of a translucent circle: silver with a rainbow sheen that turns slowly (.aw-panel::before, real see-through centre hole), fixed hub and rim (.aw-panel::after). Labels sit on dark pills so they read on the silver; highlighted = blue pill, in use = yellow text. The "Actions" title in the middle is gone (the hole is there).
+
+2026-11-26 (11:50)  Skate removed from the bottom row (user: no duplicate actions in the menu bar). #skate is hidden by CSS only (.moves #skate{display:none}); the element stays for app.js and the action menu clicks it. Skating is started and stopped from the action menu; the Actions button is outlined while skating. Ollie / Kickflip / Deck still appear in the row while skating. Keyboard shortcut unchanged.
+
+2026-11-26 (12:05)  Behrad's smoking (user: add the joint, and loop / lengthen the part where he is actually smoking before he puts it out). app.js, new SMKUP(c,on,dt) called where the smoking clip's timeScale used to be set. For Behrad only the clip time is driven by hand: forward 0 -> 13.6 s (take out, light, one drag, hold), then back to 8.5 and forward again SMS.N = 2 times (each round trip is another drag, about 10 s), then on to the drop-and-stamp-out and the whole thing starts over; pressing Smoke always starts from 0. A joint (props/joint.png, camera-facing sprite SMJ, 12.5 cm) sits at the fingers of his right hand from 1.7 s until he drops it at 14.25 s. Other characters' smoking is unchanged (no prop, plain loop).
+
+2026-11-26 (12:10)  Action-menu CD made smaller (user): disc size is now --s = min(80vw, 58dvh, 420px) (was min(94vw, 80dvh, 600px)); icon sizes are fractions of --s so they shrink with it. ui.css only.
+
+2026-11-26 (12:15)  Action-menu CD stays small (420 px max) but the object icons are back to their earlier size (112 px desktop, 78 px small screens), per the user. ui.css only.
+
+2026-11-26 (12:30)  SECOND SMOKING OPTION FOR BEHRAD (user asked to compare). The Unreal smoking animation that was tried and removed earlier is back for Behrad only: new smoke2_behrad.js pushes the retargeted clip "smoking2" (10.6 s loop: hand up, one long drag, hand out to the side, arm down) into EXTRA_CLIPS.behrad. app.js: "smoking2" joins the extra-clip list; SMV chooses the variant; SMK2() runs it and keeps the joint sprite at his right hand the whole time; window.SMKV(v) (no arg = 0 none / 1 Mixamo / 2 Unreal playing, -1 = has a second one, 0 or 1 = start that one, or stop it if already playing). ui.js: a character with SMKV(-1) true gets two menu entries, "Smoke 1" (the Mixamo sequence with the lengthened drag section) and "Smoke 2". The M key plays whichever was chosen last. This is a comparison set-up: once the user picks one, remove the other entry.
+
+2026-11-26 (12:45)  Behrad's smoking, decided by the user: "smoke 2 is better keep that". The menu is back to ONE Smoke entry; for Behrad it plays the Unreal clip (smoking2, smoke2_behrad.js) because SMV now defaults to 1. The Mixamo sequence and SMKUP are still in app.js but unused for him. Joint fixed ("facing the wrong way"): it was a camera-facing sprite with a fixed tilt. Now SMJ is two crossed cards with a straightened picture, new props/joint_h.png (filter left, ember right, smoke wisp cropped off), posed in real space by SMJPOSE: hand away from the face = filter at the fingertips, pointing away from the face; hand at the mouth = filter on the lips, ember straight out in front of the face. The head bone is found from the hand's own ancestors (searching the whole scene returned Dylan's head).
+
+2026-11-26 (12:55)  (1) Character cut-outs for the Jump icon redone (user: coat Manny's was riddled with holes): icons/char_*.png are now cut with a tight match to the picker sprite's exact background colour, connected from the image edge, plus the dark floor disc under the feet removed, so dark clothes are no longer eaten. Loaded with ?v=2 to get past cached copies. (2) Joystick restyled after the user's reference: dark round pad in four segments with a white arrow on each, sunken well, grey ball knob with a dark outline (inline SVG background on #joy in ui.css). Behaviour unchanged.
+
+2026-11-26 (13:05)  SMOKE FOR BOTH TABERS with the vape (user). They had no smoking clip, so Smoke for them is the Unreal clip: new smoke2_taber.js pushes the hoodie-Taber retarget of "smoking2" to both taber_hoodie and taber_vest (same Mixamo skeleton). app.js: the Smoke button / Li / hint now accept a character that has smoking OR smoking2, and one with only smoking2 plays that. Hand prop: SMJMK now builds two props, the joint and a vape (new props/vape_h.png = a render of the user's geekbar model, brand text already painted out, mouthpiece first, 9.2 cm); SMJPICK chooses the vape for any character whose name starts with "taber". Same posing as the joint: mouthpiece on the lips during the drag, in the fingers otherwise. Menu icon was already act_geekbar.png.
+
+2026-11-26 (13:15)  The Tabers' vape is now a REAL 3D OBJECT (user: "is this not a 3d object?" - it was two crossed flat cards). New vape_model.js (window.VAPE_GLB): the user's geekbar_final.fbx reduced from 270,000 to about 1,400 triangles in Blender (decimate only, plus turning/scaling it so the mouthpiece is at the origin and the body runs along +x, 9.2 cm), label texture 256 px with the brand text painted out. app.js SMJMK loads it as the "vape" prop; the flat cards (props/vape_h.png) remain only as a fallback. Behrad's joint is still two crossed cards because the only joint art is a flat cut-out.
+
+2026-11-26 (14:05)  NEW DECK "Polka Dot Taber" (key polka, decks/polka.jpg 320x1152; full-size art 640x2304 was sent to the user as polka_dot_taber_deck.png). Same layout as Behrad Blue Sky: ornate silver oval frame with a head-and-shoulders portrait, here hoodie Taber. The framed portrait is one Higgsfield still (job aba5c51d, 0.25 credits; references = the frame area of the sky deck + a bust rendered from Taber's own game model), delivered with a transparent background; green fringe removed. The background is an ORIGINAL polka-dot pattern drawn in code (staggered rows, three dot sizes, cream / red / teal / brown / pink on mustard) - it deliberately does not copy the spot-pattern deck in the photo the user sent. app.js: DKW/PKN gain polka, DKC.taber_hoodie = "polka" (his default deck). decks.js lists it. ui.js DECKS + icons/act_deck_polka.png so it can come up as the Skate icon.
+
+2026-11-26 (14:10)  Polka Dot Taber deck: ground changed from mustard to white at the user's request (cream dots swapped for mustard so they still show). Same original dot pattern and framed portrait. decks.js now points at decks/polka.jpg?v=2 to get past cached copies; icons/act_deck_polka.png re-rendered.
+
+2026-11-26 (14:15)  Polka Dot Taber deck: dots changed to brighter colours at the user's request (yellow, red, blue, hot pink, green, orange, purple on white). decks/polka.jpg?v=3; icon re-rendered.
+
+2026-11-26 (14:20)  Polka Dot Taber deck: at the user's request the dots use the toned-down palette "A" (PALS A in /tmp/deckpd/mk.py: yellow, red, blue, pink, green, orange, purple, each a step softer) and are all one size, the largest (radius 30 on the 640-wide art). White ground, frame and portrait unchanged. decks/polka.jpg?v=4; icons/act_deck_polka.png re-rendered.
+
+2026-11-26 (14:25)  Polka Dot Taber deck: dots spaced out slightly more at the user's request (grid step 92 -> 106 on the 640-wide art; same palette A, same single size). decks/polka.jpg?v=5; icon re-rendered.
+
+2026-11-26 (20:00)  Polka Dot Taber deck: at the user's request the dots are now black only and smaller (radius 30 -> 21 on the 640-wide art, grid step 106 unchanged), white ground, frame and portrait unchanged. Previous version was palette A multicolour at radius 30 (deck(PALS["A"],(30,),106) in /tmp/deckpd/mk.py) if he wants it back. decks/polka.jpg?v=6; icon re-rendered.
+
+2026-11-26 (20:05)  Polka Dot Taber deck: black dots made smaller and closer together at the user's request (radius 21 -> 15, grid step 106 -> 74 on the 640-wide art; deck([(24,24,26)],(15,),74)). decks/polka.jpg?v=7; icon re-rendered.
+
+2026-11-26 (20:10)  Polka Dot Taber deck: black dots moved closer together at the user's request (grid step 74 -> 56, radius 15 unchanged; deck([(24,24,26)],(15,),56)). decks/polka.jpg?v=8; icon re-rendered.
+
+2026-11-26 (20:15)  HOVERBOARD REMOVED at the user's request. hover_model.js is no longer loaded (script tag dropped from index.html) and the file is removed from the artifact. All hoverboard code in app.js is gated on window.HOVER, so it is simply inactive now: no Hoverboard entry in the deck picker, no hoverboard mesh. app.js itself is unchanged. Scooter and all decks unaffected. To bring it back: re-add the script tag and the file (copy kept at /tmp/b3/hover_model.js in the build sandbox).
+
+2026-11-30 (19:40)  ARCADE: games/warm-leche-underground.html re-copied from its own artifact ("Warm Leche Underground") at the user's request. It now has a soundtrack and a sound button: games/warm-leche-underground-8bit.mp3 (the band's "Underground" as an 8-bit track, 4:11, mono 128k, looped by an <audio> element, loaded by relative path so the mp3 must sit next to the html) and a spinning vinyl button with a pixel Lechita on the label in the top-right corner of the game screen (toggles music + sound effects, same as the M key; grey and stopped when off). Music starts on the first key press / tap inside the game and stops when the arcade iframe is removed. arcade_play.js and app.js are unchanged. Source of truth is still the separate artifact: to update, copy BOTH its index.html (as games/warm-leche-underground.html) and its mp3.
+
+2026-12-01 (11:07)  ARCADE: Warm Leche Underground's soundtrack is now the user's own final 8-bit mix (he finalised it himself from stems): games/warm-leche-underground-8bit-final.mp3 (3:39, mono 128k). games/warm-leche-underground.html re-copied from its own artifact (only the mp3 file name changed). The earlier games/warm-leche-underground-8bit.mp3 is removed. Rule unchanged: to update the game here, copy BOTH the artifact's index.html and its mp3.
+
+2026-12-01 (16:45)  STUDIO DRUM GAME (user: "when you walk into the studio, you will be able to play as a member of the band. we will start with drums"). New drum_play.js (loaded last, after ui.js) + folder drums/. Stand by the drummer's throne in the studio: "PLAY DRUMS [E]" prompt; the camera then sits behind the kit (user: "appear like you're sitting behind them in the studio"), the player is hidden, the walk-around buttons are hidden (body.drumming), and a note lane at the bottom teaches the main groove of "Howl Like Monkey" (117 BPM: kick on 1, the and of 2, and 3; snare on 2 and 4; hi-hat eighths) in four stages: Kick + snare (88 BPM), Add the hi-hat (88), Full speed (117), With the record (plays drums/howl_groove.mp3 = the user's own drum stem from one bar before the drums enter through the first 8 bars; missed notes duck it). Keys are the user's choice: A = kick, S = snare, J = hi-hat; Enter = start / next, Esc = leave; touch pads on phones. The visual is the user's own kit (user: "use my drums as the drums visual"): drum_play.js adds only two sticks and three hit lights into the kit group, and dips the top hi-hat. drums/kick.wav, snare.wav, hat.wav are one-shots cut from the same stem; click.wav is the count-in. app.js has exactly two small hooks for it: window.DRUM3={DK,At,je,ar,Yt,flat} right after STG.add(DK) in the drum block, and window.DRUMFRAME&&window.DRUMFRAME(mr,wt,s,INS) just before Rt.render($t,mr) in the frame loop (drum_play.js sets the camera there while playing and restores fov 50 on leaving). Camera seat and look-at are EYE/LOOK (kit-local) at the top of the 3D part of drum_play.js. Other band members' instruments are meant to follow the same pattern.
+
+2026-12-01 (16:55)  DRUM GAME: now played with the rest of the band (user sent the other stems: bass, lead vox, electric gtrs, acoustic gtr, Rhodes, harmonies, bell, click). Stage 4 is "With the band" (song bars 4-14: one bar to listen, one bar count, first 8 bars of the groove) and a new stage 5 is "Whole song" (from the stick count in bar 1 to the end, drums in at bar 6, out for bars 78-82, last drum bar 90). Two files, both starting 0.25 s before song bar 1 and played sample-locked through Web Audio: drums/howl_band.mp3 = all eight non-drum stems summed at their mix levels (stereo), drums/howl_drums.mp3 = the drum stem (mono); they are fetched and decoded only when a band stage first starts ("Loading the band..."). Missing two notes in a row ducks only the drum file; the band keeps playing. The whole drum part is CHART at the top of drum_play.js (per song bar: kick, snare, hi-hat as hex masks of 16th slots), measured from the drum stem: kicks and snares are detected hits, the hi-hat lane is eighths-or-nothing per bar, and in the tom section (bars 34-45) toms are written as snare. drums/howl_groove.mp3 (the earlier drums-only excerpt) is removed.
+
+2026-12-01 (17:20)  BAND IN THE DRUM GAME (user: "the characters should only appear playing the instruments when you are playing the drums"; roles from the user: Gross bass (can also play keys and guitar), Taber guitar, Manny keys (can also play drums), Behrad singer). While the drum game is open the other band members stand in front of the kit and play; the player's own person counts as the drummer and is left out (play as either Manny and there is nobody at the Rhodes, and so on). Code = the BAND block in app.js (source: world_b.js, just before the NPC block; hooked into NPCUP; reads window.DRUM_OPEN and DRUMS.state()). window.BANDCFG holds each member's spot in the kit's local frame. They are separate copies of the playable models, loaded the first time the drums are opened (about three extra characters in memory). Clips: band_clips.js (new file, window.BAND_CLIPS) = the Unreal motions from the user's music.zip (Low Poly folder) retargeted in Blender to each rig with /tmp/scripts/ueretarget2.py, clip name "band": Plays the Electric Guitar for Gross and hoodie Taber, Playing the Piano for hoodie Manny (seated on the existing throne behind the Rhodes, lowered because the seated clip keeps his hips at standing height). Behrad uses his own Mixamo "singing" clip. The pack has no bass motion, so Gross's bass uses the guitar motion. Drums, flute, violin and sitting-guitar motions are unused. Instruments are clones of the room's own models, placed every frame from the hand bones (BANDHOLD: neck toward the left hand, body under the right): Gross = the Hofner bass (studio_hbass.js, handle window.STFM), Taber = the rack's acoustic guitar (handle window.BKG). Behrad's hand-held mic is a plain in-game shape (two cylinders), not a model. They move at full speed only while a with-the-band stage (4 or 5) is running, otherwise almost still. NOTHING was edited in Blender on any model. ALSO CHANGED in drum_play.js (the drum-game chat's file), two numbers only: LOOK y .42 -> .66 and landscape fov 58 -> 74, because with the old view the band members were cut off at the waist; portrait (phone upright) is unchanged, and there Manny at the Rhodes is outside the frame. The build pipeline in this chat (/tmp/b3patch.py, world_b.js, b3build.py) now also contains the drum-game chat's two app.js hooks (DRUM3, DRUMFRAME) and the drum_play.js script tag, so a rebuild keeps them. Checked as still frames only (desktop-size headless browser); motion, sound and a real phone were not checked.
+
+2026-12-01 (21:15)  BAND REMOVED from the drum game at the user's request ("Remove the other band members"), the same evening it was added. app.js, index.html and drum_play.js are back to exactly what they were before the band entry above (byte-identical to version 1796172476-3f46): the BAND block and its STFM/BKG handles are gone from app.js, band_clips.js is no longer loaded and is removed from the artifact, and the drum view is back to LOOK y .42 / fov 58. Nothing else changed. The band version is kept in the build sandbox (/tmp/b3/world_b_band.js, /tmp/b3/band_clips.js) in case he wants it back.
+
+2026-12-02 (10:40)  DRUM GAME: THREE DIFFICULTY LEVELS (user: "instead of the current options, lets break it into three levels of difficulty - easy, medium, and expert"). The five earlier steps (three slowed-down lesson steps, the 8-bar "With the band", "Whole song") are gone; drum_play.js now has only Easy / Medium / Expert, and every level is the whole song with the band from the stick count. Easy = only the kick and snare hits that land on a beat (303 notes), widest timing; Medium = every kick and snare, no hi-hat (583 notes); Expert = kick, snare and hi-hat (1055 notes), tightest timing. All three read the same CHART; the levels are the STAGES list at the top of drum_play.js (lanes, the "only" filter, ok/perf timing windows in seconds). There is no pass mark any more: the end card shows the score and offers the next level. Only drum_play.js changed.
+
+2026-12-02 (11:00)  (1) DRUM GAME: A / S / J now play the kit's own sounds during the lead-in of a level too (stick count and the bars before the drums come in), not only before a level is picked and after the song (user: "even before the song starts, if i tap a s or j the drum sounds should play"). One line in hit() in drum_play.js. (2) OPEN STUDIO DOOR (user: "can we open the door to the studio so you can see it when you are standing outside"). New file studio_door.js, loaded after drum_play.js; its header comment explains it. From the lawn, the left panel of the studio's right-hand sliding door (Ranch x -3.72..-2.72, y .27..2.24) stands open and the real interior (STG) is seen through it. Nothing is cut out of the building model: a depth-only panel in front of the door (same trick as the studio windows) plus draw order (interior -2, panel -1, building 0) skips the building inside the opening, and STG is shown behind the front wall in the same turned pose it has when you are inside (squeezed 6% sideways, 15 cm behind the wall). The interior is deeper than the real building, so it is shown only while the camera is in a box on the lawn side in front of the studio (SHOW in studio_door.js); from elsewhere the door looks closed as before. At night the interior gets some warm emissive so the room looks lit. On entering, STDOORIN() puts scale, window panes and emissive back before STIN does its own work. app.js has three small hooks for it: window.STD3=()=>({STG,STPANE,WBG,STX,INS,DAYD,je,Yt,Lt,Qn}) right after the "var INS=0,STG=..." line; window.STDOORIN&&window.STDOORIN() right after INS=1 in STIN; and WLD&&!INS&&window.STDOORFRAME&&window.STDOORFRAME(mr,wt) just before the DRUMFRAME hook in the frame loop. Any rebuild of app.js must keep these three plus the two drum hooks. Interior lamp glows and other see-through sprites do not show through the doorway (they are drawn after the panel). Tested on the real building model with a stand-in interior, then looked at in the live page from the Ranch start point.
+
+2026-12-02 (11:35)  DRUM GAME: the kit's own one-shot sounds (free play and the lead-in) were louder than the drums in the song. They now play at LEVEL = kick .35, snare .32, hat .22 (top of drum_play.js), measured against the same hits in drums/howl_drums.mp3 so both sound the same level (user: "match the levels to the levels they are while the game is playing"). Only drum_play.js changed.

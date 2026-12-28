@@ -4563,3 +4563,82 @@ body.dark-mode .cam-set-inner {
     font: bold 11px Tahoma, Geneva, sans-serif;
     cursor: url('cursor-pointer.png') 8 0, pointer;
 }
+
+/* ===== worldcreator ========================================================
+   A desk globe, level with stem player's row in the third column. */
+#worldcreator-icon-group {
+    top: 264px;
+    right: 223px;
+}
+#worldcreator-icon {
+    -webkit-user-drag: none;
+    user-drag: none;
+    user-select: none;
+    position: absolute;
+    top: 0;
+    right: 28px;
+    width: 44px;
+    height: auto;
+    image-rendering: pixelated;
+}
+#worldcreator-icon-label {
+    position: absolute;
+    top: 48px;
+    right: 0;
+    width: 100px;
+    text-align: center;
+    font-family: 'W95FA', sans-serif;
+    font-size: 13px;
+    line-height: 1.2;
+}
+#worldcreator-icon-label a {
+    color: #fff;
+    text-decoration: none;
+}
+
+/* ===== warmleche ===========================================================
+   The milk carton sticker, under worldcreator in the third column. */
+#warmleche-icon-group {
+    top: 347px;
+    right: 223px;
+}
+#warmleche-icon {
+    -webkit-user-drag: none;
+    user-drag: none;
+    user-select: none;
+    position: absolute;
+    top: 0;
+    right: 28px;
+    width: 44px;
+    height: auto;
+}
+#warmleche-icon-label {
+    position: absolute;
+    top: 48px;
+    right: 0;
+    width: 100px;
+    text-align: center;
+    font-family: 'W95FA', sans-serif;
+    font-size: 13px;
+    line-height: 1.2;
+}
+#warmleche-icon-label a {
+    color: #fff;
+    text-decoration: none;
+}
+
+/* The x on a window's taskbar tab: closes the window */
+.task-button .task-close {
+    flex: 0 0 auto;
+    margin-left: 4px;
+    padding: 0 4px;
+    line-height: 14px;
+    font-weight: normal;
+    overflow: visible;
+    border: 1px solid;
+    border-color: #fff #404040 #404040 #fff;
+    background: #c0c0c0;
+}
+.task-button .task-close:active {
+    border-color: #404040 #fff #fff #404040;
+}

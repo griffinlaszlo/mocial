@@ -373,6 +373,21 @@ function renderTaskbar() {
         label.textContent = titleEl.textContent.trim();
         btn.appendChild(label);
 
+        // The x closes the window through its own title-bar close button, so
+        // it behaves exactly the same (fly-out, music stopping and so on).
+        var closeBtn = win.querySelector('[data-win-action="close"]');
+        if (closeBtn) {
+            var x = document.createElement("span");
+            x.className = "task-close";
+            x.textContent = "x";
+            x.title = "Close";
+            x.addEventListener("click", function(e) {
+                e.stopPropagation();
+                closeBtn.click();
+            });
+            btn.appendChild(x);
+        }
+
         // Taskbar buttons work like Windows': a minimised window comes back on
         // top, a buried one is raised, and only the front one minimises
         btn.addEventListener("click", function() {
@@ -830,6 +845,17 @@ makeElementDraggable("clouds-icon-group", function() {
 // own password (and a hangman game that gives it away), so it asks for that.
 makeElementDraggable("griffinland-icon-group", function() {
     window.location.href = "https://griffinlaszlo.com/";
+});
+// worldcreator is its own site, mocial.org/worldcreator (/worldcreator/).
+makeElementDraggable("worldcreator-icon-group", function() {
+    var go = function() { window.location.href = "/worldcreator/"; };
+    if (window.pixelTitleTransition) window.pixelTitleTransition("mocial", "create your world", go);
+    else go();
+});
+// warmleche opens the Warm Leche walk-around as a full page (/warmleche/),
+// with its own tab in the bottom taskbar, same pattern as worldcreator.
+makeElementDraggable("warmleche-icon-group", function() {
+    window.location.href = "/warmleche/";
 });
 makeElementDraggable("google-icon-group", function() {
     var win = document.getElementById("google-window");

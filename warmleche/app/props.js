@@ -1,0 +1,1 @@
+window.PROPS={"pack": "props/pack.png", "bass": "props/bass.png", "lechita": "props/lechita.png", "bong": "props/bong.png", "laptop": "props/laptop.png", "rhodes": "props/rhodes.png", "guitar": "props/guitar.png", "frisbee": "props/frisbee.png", "vhs": "props/vhs.png", "joint": "props/joint.png", "collar": "props/collar.png"};

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Warm Leche</title>
+<link href="https://fonts.cdnfonts.com/css/w95fa" rel="stylesheet">
+<!-- mocial's own stylesheet so the taskbar is the real one. Full-page: no header,
+     the Warm Leche walk-around (./app/) fills everything above the taskbar. -->
+<link rel="stylesheet" href="/main.css">
+<style>
+    html, body { height: 100%; margin: 0; overflow: hidden; background: #17131f; }
+    #wl-frame { position: fixed; top: 0; left: 0; width: 100%; border: 0; display: block; background: #17131f; }
+    .wc-tab { cursor: default; }
+    .wc-close {
+        flex: 0 0 auto; margin-left: 4px; padding: 0 4px;
+        color: #000; text-decoration: none; line-height: 14px;
+        border: 1px solid; border-color: #fff #404040 #404040 #fff; background: #c0c0c0;
+        font-weight: normal;
+    }
+    .wc-close:active { border-color: #404040 #fff #fff #404040; }
+</style>
+</head>
+<body class="footer-dark">
+    <iframe id="wl-frame" src="app/index.html" title="Warm Leche walk-around"
+            allow="autoplay; fullscreen; gamepad; microphone" allowfullscreen></iframe>
+    <footer>
+        <div class="taskbar">
+            <div class="taskbar-tasks">
+                <a class="task-button" href="/" style="text-decoration:none">
+                    <img src="/notes.png" alt="" draggable="false"><span>© 2025 mocial.org</span>
+                </a>
+                <div class="task-button task-button-active wc-tab">
+                    <img src="/warmleche-icon.png" alt="" draggable="false"><span>WARMLECHE</span>
+                    <a href="/" class="wc-close" title="Close" aria-label="Close Warm Leche">x</a>
+                </div>
+            </div>
+            <div class="taskbar-tray">
+                <button type="button" class="tray-button">
+                    <img src="/speaker.png" alt="" class="tray-icon" draggable="false">
+                    <span class="tray-clock" id="tray-clock"></span>
+                </button>
+            </div>
+        </div>
+    </footer>
+    <script>
+        function fit() {
+            var f = document.querySelector("footer");
+            document.getElementById("wl-frame").style.height = (window.innerHeight - f.offsetHeight) + "px";
+        }
+        window.addEventListener("resize", fit); fit();
+        function tick() {
+            var d = new Date();
+            document.getElementById("tray-clock").textContent =
+                d.getHours() + ":" + String(d.getMinutes()).padStart(2, "0");
+        }
+        tick(); setInterval(tick, 10000);
+    </script>
+</body>
+</html>
