@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>worldcreator</title>
+<link href="https://fonts.cdnfonts.com/css/w95fa" rel="stylesheet">
+<!-- mocial's own stylesheet, so the header, title and taskbar are the real ones;
+     the overrides below only turn the teal desktop white and the title black. -->
+<link rel="stylesheet" href="/main.css">
+<style>
+    body { background-color: #fff; }
+    header { background: #fff; color: #000; }
+    #title { color: #000; }
+    .wc-tab { cursor: default; }
+    .wc-close {
+        flex: 0 0 auto; margin-left: 4px; padding: 0 4px;
+        color: #000; text-decoration: none; line-height: 14px;
+        border: 1px solid; border-color: #fff #404040 #404040 #fff; background: #c0c0c0;
+        font-weight: normal;
+    }
+    .wc-close:active { border-color: #404040 #fff #fff #404040; }
+</style>
+</head>
+<body class="footer-dark">
+    <header>
+        <h1 id="title">create your world</h1>
+    </header>
+    <main></main>
+    <footer>
+        <div class="taskbar">
+            <div class="taskbar-tasks">
+                <!-- mocial's tab: click it to go back -->
+                <a class="task-button" href="/" style="text-decoration:none">
+                    <img src="/notes.png" alt="" draggable="false"><span>© 2025 mocial.org</span>
+                </a>
+                <!-- this page's tab; the x closes it and returns to mocial -->
+                <div class="task-button task-button-active wc-tab">
+                    <img src="/worldcreator-icon.svg" alt="" draggable="false"><span>worldcreator</span>
+                    <a href="/" class="wc-close" title="Close" aria-label="Close worldcreator">x</a>
+                </div>
+            </div>
+            <div class="taskbar-tray">
+                <button type="button" class="tray-button">
+                    <img src="/speaker.png" alt="" class="tray-icon" draggable="false">
+                    <span class="tray-clock" id="tray-clock"></span>
+                </button>
+            </div>
+        </div>
+    </footer>
+    <script>
+        function tick() {
+            var d = new Date();
+            document.getElementById("tray-clock").textContent =
+                d.getHours() + ":" + String(d.getMinutes()).padStart(2, "0");
+        }
+        tick(); setInterval(tick, 10000);
+    </script>
+</body>
+</html>
